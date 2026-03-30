@@ -2,6 +2,8 @@
   "@@locale": "en",
   "appTitle": "OtokLog",
 
+  "error": "Error",
+  "errorUnexpected": "An unexpected error occurred. Please try again later.",
   "errorNoInternetTitle": "No Internet Connection",
   "errorNoInternetContent": "Please check your internet connection and try again.",
 

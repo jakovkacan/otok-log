@@ -9,6 +9,9 @@ import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/localization/locale_manager.dart';
 import 'package:otoklog/core/routing/app_router.dart';
 import 'package:otoklog/core/services/connectivity_service.dart';
+import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
+import 'package:otoklog/features/auth/data/repositories/firebase_auth_repository_impl.dart';
+import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,6 +42,15 @@ Future<void> init() async {
   // Repositories
   //==================
 
+  sl.registerLazySingleton<AuthRepository>(
+    () => FirebaseAuthRepositoryImpl(
+      firebaseAuth: sl(),
+      firestore: sl(),
+      firebaseStorage: sl(),
+      firebaseMessaging: sl(),
+    ),
+  );
+
   sl.registerLazySingleton<SettingsRepository>(
     () => SettingsRepository(
       prefs: sl<SharedPreferences>(),
@@ -50,11 +62,15 @@ Future<void> init() async {
   // Features // BLoCs
   //==================
 
+  sl.registerLazySingleton<AuthBloc>(
+    () => AuthBloc(authRepository: sl(), secureStorage: sl()),
+  );
+
   sl.registerFactory(() => SettingsBloc(settingsRepository: sl()));
 
   //==================
   // Routing
   //==================
 
-  sl.registerSingleton<GoRouter>(createRouter());
+  sl.registerSingleton<GoRouter>(createRouter(sl<AuthBloc>()));
 }
