@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "737135134377",
+    "project_id": "otoklog",
+    "storage_bucket": "otoklog.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:737135134377:android:aca23866a2758e5704cbb8",
+        "android_client_info": {
+          "package_name": "hr.algebra.otoklog"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqIzgSUQbBdRdWnrWf0LQf-HdxReCebtw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
