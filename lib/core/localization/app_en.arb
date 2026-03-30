@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "appTitle": "OtokLog",
+
+  "errorNoInternetTitle": "No Internet Connection",
+  "errorNoInternetContent": "Please check your internet connection and try again.",
+
+  "settingsLanguageEnglish": "English"
+}

@@ -1,0 +1,5 @@
+arb-dir: lib/core/localization # Directory where your .arb files will be stored
+template-arb-file: app_en.arb # The template ARB file (usually English)
+output-localization-file: app_localizations.dart # Name of the generated Dart file
+output-dir: lib/core/localization/generated
+untranslated-messages-file: lib/core/localization/generated/untraslated.txt

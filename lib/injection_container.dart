@@ -1,0 +1,60 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+import 'package:otoklog/core/localization/locale_manager.dart';
+import 'package:otoklog/core/routing/app_router.dart';
+import 'package:otoklog/core/services/connectivity_service.dart';
+import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
+import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final sl = GetIt.instance;
+
+Future<void> init() async {
+  //==================
+  // External Dependencies
+  //==================
+  final sharedPreferences = await SharedPreferences.getInstance();
+  sl.registerLazySingleton<SharedPreferences>(() => sharedPreferences);
+  sl.registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage());
+  sl.registerSingleton<FirebaseAuth>(FirebaseAuth.instance);
+  sl.registerSingleton<FirebaseFirestore>(FirebaseFirestore.instance);
+  sl.registerSingleton<FirebaseStorage>(FirebaseStorage.instance);
+  sl.registerSingleton<FirebaseFunctions>(FirebaseFunctions.instance);
+  sl.registerSingleton<FirebaseMessaging>(FirebaseMessaging.instance);
+
+  //==================
+  // Core Services
+  //==================
+  sl.registerLazySingleton<LocaleManager>(() => LocaleManager());
+
+  sl.registerLazySingleton<ConnectivityService>(() => ConnectivityService());
+
+  //==================
+  // Repositories
+  //==================
+
+  sl.registerLazySingleton<SettingsRepository>(
+    () => SettingsRepository(
+      prefs: sl<SharedPreferences>(),
+      localeManager: sl<LocaleManager>(),
+    ),
+  );
+
+  //==================
+  // Features // BLoCs
+  //==================
+
+  sl.registerFactory(() => SettingsBloc(settingsRepository: sl()));
+
+  //==================
+  // Routing
+  //==================
+
+  sl.registerSingleton<GoRouter>(createRouter());
+}
