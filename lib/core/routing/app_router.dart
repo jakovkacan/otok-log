@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:otoklog/core/widgets/error_screen.dart';
 import 'package:otoklog/core/widgets/no_internet_screen.dart';
+import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -13,17 +17,93 @@ class AppRoutePaths {
   static const String finishRegister = '/finish-register';
   static const String settings = '/settings';
   static const String aboutApp = '$settings/about';
+  static const String map = '/map';
 }
 
-GoRouter createRouter() {
+GoRouter createRouter(AuthBloc authBloc) {
+  final authNotifier = AuthNotifier(authBloc);
+
   return GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: AppRoutePaths.login,
+    refreshListenable: authNotifier,
     routes: [
       GoRoute(
         path: AppRoutePaths.login,
         builder: (context, state) => const NoInternetScreen(),
       ),
     ],
+    redirect: (BuildContext context, GoRouterState state) {
+      final authState = authBloc.state;
+      final isAuthenticated = authState is AuthAuthenticated;
+      final isRegistering = authState is AuthRegistrationIncomplete;
+
+      final location = state.matchedLocation;
+
+      final isGoingToLogin = location == AppRoutePaths.login;
+      final isGoingToRegister = location == AppRoutePaths.register;
+      final isGoingToFinishRegister = location == AppRoutePaths.finishRegister;
+
+      // RULE 1: If user is logged in but registration is not complete,
+      // force them to the finish-register screen.
+      if (isRegistering && !isGoingToFinishRegister) {
+        return AppRoutePaths.finishRegister;
+      }
+
+      // RULE 2: If user is fully authenticated...
+      if (isAuthenticated) {
+        // ...and tries to go to any auth page, redirect to home.
+        if (isGoingToLogin || isGoingToRegister || isGoingToFinishRegister) {
+          return AppRoutePaths.map;
+        }
+      }
+      // RULE 3: If user is not authenticated at all...
+      else if (!isRegistering) {
+        // ...and is not trying to access an auth page, redirect to login.
+        if (!isGoingToLogin && !isGoingToRegister) {
+          return AppRoutePaths.login;
+        }
+      }
+
+      // In all other cases, no redirect is needed.
+      return null;
+    },
+    errorBuilder: (context, state) =>
+        ErrorScreen(message: state.error.toString()),
   );
+}
+
+class AuthNotifier extends ChangeNotifier {
+  final AuthBloc authBloc;
+  late final StreamSubscription<AuthState> _authSubscription;
+  AuthState? _previousState;
+
+  AuthNotifier(this.authBloc) {
+    _previousState = authBloc.state;
+    _authSubscription = authBloc.stream.listen((state) {
+      if (_isRoutingChange(_previousState, state)) {
+        notifyListeners(); // only fires when route category actually changes
+      }
+      _previousState = state;
+    });
+  }
+
+  bool _isRoutingChange(AuthState? prev, AuthState next) =>
+      _routeCategory(prev) != _routeCategory(next);
+
+  // Map each state to a coarse routing bucket
+  String _routeCategory(AuthState? state) {
+    if (state is AuthAuthenticated || state is AuthChangesLoading) {
+      return 'authenticated';
+    }
+    if (state is AuthRegistrationIncomplete) return 'incomplete';
+    if (state is AuthUnauthenticated) return 'unauthenticated';
+    return 'loading'; // AuthInitial, AuthLoading, AuthFailure
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
 }
