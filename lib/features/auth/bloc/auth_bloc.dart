@@ -65,7 +65,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     if (event.isAuthenticated && event.user != null) {
       // Check if registration is complete
-      if (event.user!.username == null || event.user!.username!.isEmpty) {
+      if (event.user!.displayName == null || event.user!.displayName!.isEmpty) {
         emit(AuthRegistrationIncomplete(event.user!));
       } else {
         emit(AuthAuthenticated(event.user!));
@@ -127,9 +127,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       try {
         await _authRepository.completeRegistration(
           userId: currentUserId,
-          name: event.name,
-          username: event.username.toLowerCase(),
-          profileImage: event.profileImage,
+          displayName: event.displayName,
+          avatarImage: event.avatarImage,
         );
       } on firebase.FirebaseAuthException catch (e) {
         emit(AuthFailure(e.message ?? 'Failed to save details.'));
@@ -150,10 +149,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       try {
         await _authRepository.updateUserProfile(
           userId: currentUserId,
-          name: event.name,
-          username: event.username.toLowerCase(),
+          displayName: event.displayName,
           email: event.email,
-          profileImage: event.profileImage,
+          avatarImage: event.avatarImage,
         );
         // The user stream will automatically emit the updated user,
         // which will trigger _onUserUpdated and then _onAuthStateChanged

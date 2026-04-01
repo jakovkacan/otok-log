@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/widgets/error_screen.dart';
-import 'package:otoklog/core/widgets/no_internet_screen.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
+import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
+import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
+import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
+import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -30,7 +33,19 @@ GoRouter createRouter(AuthBloc authBloc) {
     routes: [
       GoRoute(
         path: AppRoutePaths.login,
-        builder: (context, state) => const NoInternetScreen(),
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutePaths.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutePaths.finishRegister,
+        builder: (context, state) => const FinishRegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutePaths.map,
+        builder: (context, state) => const MapScreen(),
       ),
     ],
     redirect: (BuildContext context, GoRouterState state) {
@@ -39,6 +54,8 @@ GoRouter createRouter(AuthBloc authBloc) {
       final isRegistering = authState is AuthRegistrationIncomplete;
 
       final location = state.matchedLocation;
+
+      print({location, authState});
 
       final isGoingToLogin = location == AppRoutePaths.login;
       final isGoingToRegister = location == AppRoutePaths.register;
@@ -60,7 +77,7 @@ GoRouter createRouter(AuthBloc authBloc) {
       // RULE 3: If user is not authenticated at all...
       else if (!isRegistering) {
         // ...and is not trying to access an auth page, redirect to login.
-        if (!isGoingToLogin && !isGoingToRegister) {
+        if (!isGoingToLogin && !isGoingToRegister && !isGoingToFinishRegister) {
           return AppRoutePaths.login;
         }
       }

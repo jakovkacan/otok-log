@@ -1,8 +1,6 @@
-import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/localization/locale_manager.dart';
 import 'package:otoklog/core/services/connectivity_service.dart';
 import 'package:otoklog/core/widgets/no_internet_screen.dart';
+import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
 import 'package:otoklog/core/localization/generated/app_localizations.dart';
@@ -75,9 +74,10 @@ class _AppState extends State<App> {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: di.sl<SettingsBloc>()),
-      ], //[BlocProvider.value(value: di.sl<AuthBloc>())],
+        BlocProvider.value(value: di.sl<AuthBloc>()),
+      ],
       child: MaterialApp.router(
-        title: 'Moj Stan 2',
+        title: 'OtokLog',
         theme: theme.toApproximateMaterialTheme(),
         routerConfig: di.sl<GoRouter>(),
         localizationsDelegates: const [

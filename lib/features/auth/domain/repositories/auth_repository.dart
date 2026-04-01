@@ -24,17 +24,15 @@ abstract class AuthRepository {
 
   Future<void> completeRegistration({
     required String userId,
-    required String name,
-    required String username,
-    File? profileImage,
+    required String displayName,
+    File? avatarImage,
   });
 
   Future<void> updateUserProfile({
     required String userId,
-    required String name,
-    required String username,
+    required String displayName,
     String? email,
-    File? profileImage,
+    File? avatarImage,
   });
 
   // Sign out the current user
