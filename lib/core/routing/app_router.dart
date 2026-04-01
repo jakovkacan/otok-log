@@ -55,8 +55,6 @@ GoRouter createRouter(AuthBloc authBloc) {
 
       final location = state.matchedLocation;
 
-      print({location, authState});
-
       final isGoingToLogin = location == AppRoutePaths.login;
       final isGoingToRegister = location == AppRoutePaths.register;
       final isGoingToFinishRegister = location == AppRoutePaths.finishRegister;
