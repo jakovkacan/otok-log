@@ -2,10 +2,33 @@
   "@@locale": "en",
   "appTitle": "OtokLog",
 
+  "register": "Register",
+  "login": "Login",
+  "email": "Email",
+  "pleaseEnterAValidEmail": "Please enter a valid email address.",
+  "password": "Password",
+  "repeatPassword": "Repeat Password",
+  "passwordTooShort": "Password must be at least 6 characters long",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "pleaseEnterAPassword": "Please enter a password.",
+  "alreadyHaveAnAccount": "Already have an account?",
+  "dontHaveAnAccount": "Don't have an account?",
+
+  "finishProfileTitle": "Finish Your Profile",
+  "displayNameLabel": "Display Name",
+  "pleaseEnterDisplayName": "Please enter your display name.",
+  "usernameLabel": "Username",
+  "usernameHintNoSpaces": "No spaces allowed",
+  "usernameAllowedChars": "Only letters, numbers, and underscores are allowed.",
+  "pleaseEnterUsername": "Please enter a username.",
+  "completeRegistration": "Complete Registration",
+
   "error": "Error",
   "errorUnexpected": "An unexpected error occurred. Please try again later.",
   "errorNoInternetTitle": "No Internet Connection",
   "errorNoInternetContent": "Please check your internet connection and try again.",
 
+  "settings": "Settings",
+  "settingsLanguage": "Language",
   "settingsLanguageEnglish": "English"
 }

@@ -7,6 +7,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+import 'package:uuid/v4.dart';
 
 import '../../domain/entities/user.dart';
 
@@ -90,27 +92,25 @@ class FirebaseAuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> completeRegistration({
     required String userId,
-    required String name,
-    required String username,
-    File? profileImage,
+    required String displayName,
+    File? avatarImage,
   }) async {
     try {
-      String? imageUrl;
-      if (profileImage != null) {
-        imageUrl = await _uploadProfileImage(profileImage, userId);
+      String? avatarUrl;
+      if (avatarImage != null) {
+        avatarUrl = await _uploadProfileAvatar(avatarImage, userId);
       }
       // 2. Update user document in Firestore
       final userDocRef = _firestore.collection('users').doc(userId);
       await userDocRef.update({
-        'name': name,
-        'username': username,
-        'profileImageUrl': ?imageUrl,
+        'displayName': displayName,
+        'avatarUrl': ?avatarUrl,
       });
 
       // 3. Optionally update the display name in Firebase Auth itself
       final authUser = _firebaseAuth.currentUser;
-      if (authUser?.displayName != name) {
-        await authUser?.updateDisplayName(name);
+      if (authUser?.displayName != displayName) {
+        await authUser?.updateDisplayName(displayName);
         await authUser?.reload();
       }
     } on firebase.FirebaseException {
@@ -121,10 +121,9 @@ class FirebaseAuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> updateUserProfile({
     required String userId,
-    required String name,
-    required String username,
+    required String displayName,
     String? email,
-    File? profileImage,
+    File? avatarImage,
   }) async {
     try {
       final authUser = _firebaseAuth.currentUser;
@@ -132,16 +131,15 @@ class FirebaseAuthRepositoryImpl implements AuthRepository {
         throw Exception("User not authenticated or mismatch.");
       }
 
-      String? imageUrl;
-      if (profileImage != null) {
-        imageUrl = await _uploadProfileImage(profileImage, userId);
+      String? avatarUrl;
+      if (avatarImage != null) {
+        avatarUrl = await _uploadProfileAvatar(avatarImage, userId);
       }
 
       // 2. Prepare data for Firestore update
       final Map<String, dynamic> updates = {
-        'name': name,
-        'username': username,
-        'profileImageUrl': ?imageUrl,
+        'displayName': displayName,
+        'avatarUrl': ?avatarUrl,
         'email': ?email,
       };
 
@@ -151,8 +149,8 @@ class FirebaseAuthRepositoryImpl implements AuthRepository {
       }
 
       // 4. Update Firebase Auth display name
-      if (authUser.displayName != name) {
-        await authUser.updateDisplayName(name);
+      if (authUser.displayName != displayName) {
+        await authUser.updateDisplayName(displayName);
       }
 
       // 5. Update Firebase Auth email if changed
@@ -246,17 +244,17 @@ class FirebaseAuthRepositoryImpl implements AuthRepository {
     return CombineLatestStream.list(streams);
   }
 
-  Future<String?> _uploadProfileImage(File imageFile, String userId) async {
+  Future<String?> _uploadProfileAvatar(File avatarFile, String userId) async {
     try {
-      final String fileName = p.basename(imageFile.path);
+      final String fileName = Uuid().v4() + p.extension(avatarFile.path);
       final ref = _firebaseStorage
           .ref()
           .child('users')
           .child(userId)
-          .child('profile_pictures')
+          .child('profile_avatars')
           .child(fileName);
 
-      final uploadTask = await ref.putFile(imageFile);
+      final uploadTask = await ref.putFile(avatarFile);
       return await uploadTask.ref.getDownloadURL();
     } catch (e) {
       print("Error uploading profile image: $e");

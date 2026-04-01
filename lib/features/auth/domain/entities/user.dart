@@ -4,19 +4,17 @@ import 'package:otoklog/features/auth/domain/enums/user_role.dart';
 
 class User extends Equatable {
   final String id;
-  final String name;
-  final String? username;
+  final String? displayName;
   final String email;
-  final String? profileImageUrl;
+  final String? avatarUrl;
   final DateTime createdAt;
   final UserRole role;
 
   const User({
     required this.id,
-    required this.name,
-    this.username,
+    required this.displayName,
     required this.email,
-    this.profileImageUrl,
+    this.avatarUrl,
     required this.createdAt,
     required this.role,
   });
@@ -36,14 +34,13 @@ class User extends Equatable {
 
     return User(
       id: doc.id,
-      name: data['name'] ?? '',
-      username: data['username'],
+      displayName: data['displayName'] ?? '',
       email: data['email'] ?? '',
       role: UserRole.values.firstWhere(
         (role) => role.name == data['role'],
         orElse: () => UserRole.user,
       ),
-      profileImageUrl: data['profileImageUrl'],
+      avatarUrl: data['avatarUrl'],
       createdAt: data['createdAt'].toDate() ?? DateTime.now(),
     );
   }
@@ -51,10 +48,10 @@ class User extends Equatable {
   // Method to convert User object to a map for Firestore
   Map<String, dynamic> toFirestore() {
     return {
-      'name': name,
+      'displayName': displayName,
       'email': email,
       'role': role.name,
-      'profileImageUrl': ?profileImageUrl,
+      'avatarUrl': ?avatarUrl,
       'createdAt': createdAt,
     };
   }
@@ -62,10 +59,9 @@ class User extends Equatable {
   // Helper to create an initial user document map
   static Map<String, dynamic> createInitialUserData({required String email}) {
     return {
-      'name': null,
+      'displayName': null,
       'email': email,
-      'username': null,
-      'profileImageUrl': null,
+      'avatarUrl': null,
       'role': UserRole.user.name,
       'createdAt': FieldValue.serverTimestamp(),
     };
@@ -74,10 +70,9 @@ class User extends Equatable {
   static User createEmptyUser({required String id, required String email}) {
     return User(
       id: id,
-      name: '',
+      displayName: '',
       email: email,
-      username: null,
-      profileImageUrl: null,
+      avatarUrl: null,
       role: UserRole.user,
       createdAt: DateTime.now(),
     );
@@ -86,30 +81,27 @@ class User extends Equatable {
   factory User.deleted(String id) {
     return User(
       id: id,
-      name: 'Deleted User',
-      username: null,
+      displayName: 'Deleted User',
       role: UserRole.user,
-      profileImageUrl: null,
+      avatarUrl: null,
       createdAt: DateTime.now(),
       email: 'deleted@deleted.deleted',
     );
   }
 
   User copyWith({
-    String? name,
-    String? username,
+    String? displayName,
     String? email,
     UserRole? role,
-    String? profileImageUrl,
+    String? avatarUrl,
     DateTime? createdAt,
   }) {
     return User(
       id: id,
-      name: name ?? this.name,
-      username: username ?? this.username,
+      displayName: displayName ?? this.displayName,
       email: email ?? this.email,
       role: role ?? this.role,
-      profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -117,11 +109,10 @@ class User extends Equatable {
   @override
   List<Object?> get props => [
     id,
-    name,
-    username,
+    displayName,
     email,
     role,
-    profileImageUrl,
+    avatarUrl,
     createdAt,
   ];
 }

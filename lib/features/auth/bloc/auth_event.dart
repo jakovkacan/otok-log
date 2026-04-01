@@ -39,31 +39,27 @@ class AuthRegisterRequested extends AuthEvent {
 }
 
 class AuthRegistrationCompleted extends AuthEvent {
-  final String name;
-  final String username;
-  final File? profileImage;
+  final String displayName;
+  final File? avatarImage;
   const AuthRegistrationCompleted({
-    required this.name,
-    required this.username,
-    this.profileImage,
+    required this.displayName,
+    this.avatarImage,
   });
   @override
-  List<Object?> get props => [name, username, profileImage];
+  List<Object?> get props => [displayName, avatarImage];
 }
 
 class AuthProfileUpdated extends AuthEvent {
-  final String name;
-  final String username;
+  final String displayName;
   final String? email;
-  final File? profileImage;
+  final File? avatarImage;
   const AuthProfileUpdated({
-    required this.name,
-    required this.username,
+    required this.displayName,
     this.email,
-    this.profileImage,
+    this.avatarImage,
   });
   @override
-  List<Object?> get props => [name, username, profileImage];
+  List<Object?> get props => [displayName, avatarImage];
 }
 
 class UserUpdated extends AuthEvent {
