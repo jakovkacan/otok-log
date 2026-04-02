@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/localization/generated/app_localizations.dart';
 import 'package:otoklog/core/routing/app_router.dart';
+import 'package:otoklog/core/utils/show_toast.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/widgets/auth_scaffold.dart';
 
@@ -49,9 +50,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthFailure) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(content: Text(state.message)));
+            showToast(context, message: state.message, isError: true);
           }
           // The GoRouter redirect will handle navigation on AuthRegistrationInProgress
         },

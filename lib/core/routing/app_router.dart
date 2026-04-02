@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:otoklog/core/routing/page_transitions.dart';
+import 'package:otoklog/core/shell/main_app_shell.dart';
 import 'package:otoklog/core/widgets/error_screen.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
@@ -21,6 +23,11 @@ class AppRoutePaths {
   static const String settings = '/settings';
   static const String aboutApp = '$settings/about';
   static const String map = '/map';
+  static const String explore = '/explore';
+  static const String trips = '/trips';
+  static const String friends = '/friends';
+  static const String passport = '/passport';
+  static const String search = '/passport';
 }
 
 GoRouter createRouter(AuthBloc authBloc) {
@@ -28,9 +35,92 @@ GoRouter createRouter(AuthBloc authBloc) {
 
   return GoRouter(
     navigatorKey: navigatorKey,
-    initialLocation: AppRoutePaths.login,
+    initialLocation: AppRoutePaths.register,
     refreshListenable: authNotifier,
     routes: [
+      StatefulShellRoute.indexedStack(
+        builder:
+            (
+              BuildContext context,
+              GoRouterState state,
+              StatefulNavigationShell navigationShell,
+            ) {
+              return MainAppShell(navigationShell: navigationShell);
+            },
+        branches: <StatefulShellBranch>[
+          /// Branch 1: Trips
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.trips,
+                name: 'trips',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const ErrorScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 2: Explore
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.explore,
+                name: 'explore',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const ErrorScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 3: Map
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.map,
+                name: 'map',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const MapScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 4: Friends
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.friends,
+                name: 'friends',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const ErrorScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 5: Passport
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.passport,
+                name: 'passport',
+                builder: (BuildContext context, GoRouterState state) =>
+                    ErrorScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch (6): Search
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.search,
+                name: 'search',
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    slideBottomTransitionBuilder(state, ErrorScreen()),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
         path: AppRoutePaths.login,
         builder: (context, state) => const LoginScreen(),
@@ -42,10 +132,6 @@ GoRouter createRouter(AuthBloc authBloc) {
       GoRoute(
         path: AppRoutePaths.finishRegister,
         builder: (context, state) => const FinishRegisterScreen(),
-      ),
-      GoRoute(
-        path: AppRoutePaths.map,
-        builder: (context, state) => const MapScreen(),
       ),
     ],
     redirect: (BuildContext context, GoRouterState state) {
