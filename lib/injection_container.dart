@@ -7,8 +7,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/localization/locale_manager.dart';
+import 'package:otoklog/core/location/permission/location_permission_bloc.dart';
 import 'package:otoklog/core/routing/app_router.dart';
 import 'package:otoklog/core/services/connectivity_service.dart';
+import 'package:otoklog/core/services/location_service.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/data/repositories/firebase_auth_repository_impl.dart';
 import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
@@ -37,6 +39,7 @@ Future<void> init() async {
   sl.registerLazySingleton<LocaleManager>(() => LocaleManager());
 
   sl.registerLazySingleton<ConnectivityService>(() => ConnectivityService());
+  sl.registerLazySingleton<LocationService>(() => LocationService());
 
   //==================
   // Repositories
@@ -67,6 +70,8 @@ Future<void> init() async {
   );
 
   sl.registerFactory(() => SettingsBloc(settingsRepository: sl()));
+
+  sl.registerFactory<LocationPermissionBloc>(() => LocationPermissionBloc());
 
   //==================
   // Routing

@@ -214,11 +214,29 @@ abstract class AppLocalizations {
   /// **'Complete Registration'**
   String get completeRegistration;
 
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading...'**
+  String get loading;
+
+  /// No description provided for @fetchingData.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching data...'**
+  String get fetchingData;
+
   /// No description provided for @error.
   ///
   /// In en, this message translates to:
   /// **'Error'**
   String get error;
+
+  /// No description provided for @errorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'An error occurred. Please try again.'**
+  String get errorGeneric;
 
   /// No description provided for @errorUnexpected.
   ///
@@ -238,6 +256,24 @@ abstract class AppLocalizations {
   /// **'Please check your internet connection and try again.'**
   String get errorNoInternetContent;
 
+  /// No description provided for @errorLocationServicesDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Location services are disabled. Please enable them in settings.'**
+  String get errorLocationServicesDisabled;
+
+  /// No description provided for @errorLocationPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission denied.'**
+  String get errorLocationPermissionDenied;
+
+  /// No description provided for @errorLocationPermissionDeniedForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission permanently denied. Please enable it in settings.'**
+  String get errorLocationPermissionDeniedForever;
+
   /// No description provided for @settings.
   ///
   /// In en, this message translates to:
@@ -255,6 +291,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'English'**
   String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsMapStyleNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get settingsMapStyleNormal;
+
+  /// No description provided for @settingsMapStyleSatellite.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite'**
+  String get settingsMapStyleSatellite;
+
+  /// No description provided for @settingsMapStyleDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsMapStyleDark;
+
+  /// No description provided for @settingsMapStyleLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsMapStyleLight;
 }
 
 class _AppLocalizationsDelegate

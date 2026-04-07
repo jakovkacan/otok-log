@@ -70,7 +70,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completeRegistration => 'Complete Registration';
 
   @override
+  String get loading => 'Loading...';
+
+  @override
+  String get fetchingData => 'Fetching data...';
+
+  @override
   String get error => 'Error';
+
+  @override
+  String get errorGeneric => 'An error occurred. Please try again.';
 
   @override
   String get errorUnexpected =>
@@ -84,6 +93,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please check your internet connection and try again.';
 
   @override
+  String get errorLocationServicesDisabled =>
+      'Location services are disabled. Please enable them in settings.';
+
+  @override
+  String get errorLocationPermissionDenied => 'Location permission denied.';
+
+  @override
+  String get errorLocationPermissionDeniedForever =>
+      'Location permission permanently denied. Please enable it in settings.';
+
+  @override
   String get settings => 'Settings';
 
   @override
@@ -91,4 +111,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsMapStyleNormal => 'Normal';
+
+  @override
+  String get settingsMapStyleSatellite => 'Satellite';
+
+  @override
+  String get settingsMapStyleDark => 'Dark';
+
+  @override
+  String get settingsMapStyleLight => 'Light';
 }
