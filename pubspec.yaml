@@ -66,8 +66,9 @@ flutter:
   assets:
     - assets/images/
 
+# dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#09090B"           # background color (required)
+  color: "#FFFFFF"           # background color (required)
   image: assets/images/splash.png   # your logo/image (optional, must be PNG)
   ios: true
 
@@ -75,7 +76,7 @@ flutter_native_splash:
   android_gravity: center
 
   # Dark mode support
-  color_dark: "#09090B"
+  color_dark: "#FFFFFF"
   image_dark: assets/images/splash.png
 
   # Keep splash visible during app init (optional)
