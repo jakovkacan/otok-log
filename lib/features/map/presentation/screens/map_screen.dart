@@ -4,14 +4,11 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:otoklog/core/enums/map_style.dart';
-import 'package:otoklog/core/error/error_message_localization.dart';
 import 'package:otoklog/core/localization/generated/app_localizations.dart';
 import 'package:otoklog/core/location/permission/location_permission_bloc.dart';
 import 'package:otoklog/core/routing/app_router.dart';
-import 'package:otoklog/core/utils/show_toast.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
-import 'package:otoklog/features/settings/bloc/settings_bloc.dart' as s;
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
 import 'package:otoklog/injection_container.dart' as di;
 
@@ -22,9 +19,9 @@ class MapScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        // BlocProvider<MapBloc>(
-        //   create: (context) => di.sl<MapBloc>()..add(MapLoadInitialized()),
-        // ),
+        BlocProvider<MapBloc>(
+          create: (context) => di.sl<MapBloc>(), //..add(MapLoadInitialized()),
+        ),
         BlocProvider(
           create: (context) =>
               di.sl<LocationPermissionBloc>()..add(CheckLocationPermission()),
@@ -62,10 +59,13 @@ class _ViewState extends State<_View> {
               header: FHeader(
                 title: Text('Map'),
                 suffixes: [
-                  FAvatar(
-                    image: NetworkImage(image ?? ''),
-                    fallback: Center(
-                      child: Text(user?.displayName?[0].toUpperCase() ?? '?'),
+                  FTappable(
+                    onPress: () => context.push(AppRoutePaths.settings),
+                    child: FAvatar(
+                      image: NetworkImage(image ?? ''),
+                      fallback: Center(
+                        child: Text(user?.displayName?[0].toUpperCase() ?? '?'),
+                      ),
                     ),
                   ),
                 ],
@@ -246,21 +246,20 @@ class _MapWidget extends StatelessWidget {
   Future<void> _onMapCreated(MapboxMap controller) async {
     controller.setCamera(
       CameraOptions(
-        center: Point(coordinates: Position(15.165, 44.086)),
-        zoom: 11.0,
-        pitch: 45.0,
+        center: Point(
+          coordinates: Position(15.411493260349447, 44.562723808323724),
+        ),
+        zoom: 5.5,
       ),
     );
     controller.setBounds(
       CameraBoundsOptions(
-        // maxZoom: 16.0,
-        // minZoom: 8.0,
         bounds: CoordinateBounds(
           southwest: Point(
-            coordinates: Position(14.909509635896029, 43.97340892760013),
+            coordinates: Position(8.142903260692952, 39.636836542388096),
           ),
           northeast: Point(
-            coordinates: Position(15.4041993166011, 44.241168462156274),
+            coordinates: Position(22.32551789416904, 48.82089610018594),
           ),
           infiniteBounds: false,
         ),

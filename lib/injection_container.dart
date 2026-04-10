@@ -14,6 +14,7 @@ import 'package:otoklog/core/services/location_service.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/data/repositories/firebase_auth_repository_impl.dart';
 import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
+import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,7 @@ Future<void> init() async {
   sl.registerFactory(() => SettingsBloc(settingsRepository: sl()));
 
   sl.registerFactory<LocationPermissionBloc>(() => LocationPermissionBloc());
+  sl.registerFactory<MapBloc>(() => MapBloc());
 
   //==================
   // Routing

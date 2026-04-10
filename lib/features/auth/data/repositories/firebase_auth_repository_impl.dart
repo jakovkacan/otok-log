@@ -8,7 +8,6 @@ import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
-import 'package:uuid/v4.dart';
 
 import '../../domain/entities/user.dart';
 
