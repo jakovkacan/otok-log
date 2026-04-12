@@ -7,6 +7,7 @@ class User extends Equatable {
   final String? displayName;
   final String email;
   final String? avatarUrl;
+  final List<String>? followingUserIds;
   final DateTime createdAt;
   final UserRole role;
 
@@ -15,6 +16,7 @@ class User extends Equatable {
     required this.displayName,
     required this.email,
     this.avatarUrl,
+    this.followingUserIds,
     required this.createdAt,
     required this.role,
   });
@@ -41,7 +43,8 @@ class User extends Equatable {
         orElse: () => UserRole.user,
       ),
       avatarUrl: data['avatarUrl'],
-      createdAt: data['createdAt'].toDate() ?? DateTime.now(),
+      followingUserIds: List<String>.from(data['followingUserIds'] ?? []),
+      createdAt: DateTime.now(),
     );
   }
 
@@ -52,6 +55,7 @@ class User extends Equatable {
       'email': email,
       'role': role.name,
       'avatarUrl': ?avatarUrl,
+      'followingUserIds': ?followingUserIds,
       'createdAt': createdAt,
     };
   }
@@ -63,6 +67,7 @@ class User extends Equatable {
       'email': email,
       'avatarUrl': null,
       'role': UserRole.user.name,
+      'followingUserIds': [],
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -74,6 +79,7 @@ class User extends Equatable {
       email: email,
       avatarUrl: null,
       role: UserRole.user,
+      followingUserIds: [],
       createdAt: DateTime.now(),
     );
   }
@@ -84,6 +90,7 @@ class User extends Equatable {
       displayName: 'Deleted User',
       role: UserRole.user,
       avatarUrl: null,
+      followingUserIds: [],
       createdAt: DateTime.now(),
       email: 'deleted@deleted.deleted',
     );
@@ -94,6 +101,7 @@ class User extends Equatable {
     String? email,
     UserRole? role,
     String? avatarUrl,
+    List<String>? followingUserIds,
     DateTime? createdAt,
   }) {
     return User(
@@ -102,6 +110,7 @@ class User extends Equatable {
       email: email ?? this.email,
       role: role ?? this.role,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      followingUserIds: followingUserIds ?? this.followingUserIds,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -113,6 +122,7 @@ class User extends Equatable {
     email,
     role,
     avatarUrl,
+    followingUserIds,
     createdAt,
   ];
 }
