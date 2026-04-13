@@ -1,0 +1,713 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart'; // For Color, IconData
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+
+// ---------------------------------------------------------------------------
+// Typedefs
+// ---------------------------------------------------------------------------
+
+/// Callback triggered when an island polygon is tapped.
+typedef IslandTapCallback =
+    void Function(String islandId, Map<String, dynamic> properties);
+
+/// Callback triggered when the map is panned, zoomed, or rotated.
+typedef MapInteractionCallback = void Function();
+
+// ---------------------------------------------------------------------------
+// PlaceAnnotationEntry — lightweight record used when batch-drawing markers.
+// ---------------------------------------------------------------------------
+
+/// A value object describing a single place annotation to draw on the map.
+class PlaceAnnotationEntry {
+  const PlaceAnnotationEntry({
+    required this.id,
+    required this.point,
+    required this.iconData,
+    this.pinColor = Colors.blue,
+    this.iconColor = Colors.white,
+    this.scale = 1.0,
+    this.isMapPin = true,
+  });
+
+  final String id;
+  final Point point;
+  final IconData iconData;
+  final Color pinColor;
+  final Color iconColor;
+  final double scale;
+  final bool isMapPin;
+}
+
+// ---------------------------------------------------------------------------
+// IslandMapControllerManager
+// ---------------------------------------------------------------------------
+
+/// Manages map state for the Croatia islands explorer:
+///   - Loads and draws the island [FeatureCollection] GeoJSON as
+///     expression-styled fill + outline + tap-target layers.
+///   - Handles island polygon taps via [queryRenderedFeatures].
+///   - Animates the camera to fit island bounding boxes.
+///   - Draws and manages place/marker [PointAnnotation]s.
+///   - Provides surgical visited-state updates without full source reloads.
+class IslandMapControllerManager {
+  /* #region Properties */
+
+  /// The underlying Mapbox map controller.
+  final MapboxMap controller;
+
+  // --- Source & Layer IDs ---
+
+  static const String _sourceId = 'croatia-islands';
+  static const String _fillLayerId = 'islands-fill';
+  static const String _outlineLayerId = 'islands-outline';
+  static const String _tapTargetLayerId = 'islands-tap-target';
+
+  // --- Island Layer State ---
+
+  /// Whether the island source and layers have been added to the style.
+  bool _islandLayersReady = false;
+
+  // --- Point Annotation Manager (lazy, same pattern as original) ---
+
+  /// Manages all place [PointAnnotation]s. Lazily initialized.
+  PointAnnotationManager? _pointAnnotationManager;
+
+  /// Guards against concurrent [PointAnnotationManager] creation races.
+  Future<PointAnnotationManager?>? _pointManagerCreationFuture; // Lock/Future
+
+  // --- Annotation State ---
+
+  /// All active place annotations, keyed by their domain [placeId].
+  final Map<String, PointAnnotation> _placeAnnotations = {};
+
+  // --- Callbacks ---
+
+  /// Fired when the user taps an island polygon.
+  IslandTapCallback? onIslandTappedCallback;
+
+  /// Fired on any map move (pan, zoom, rotate).
+  MapInteractionCallback? onMapInteractedCallback;
+
+  /* #endregion */
+
+  // ---------------------------------------------------------------------------
+  // Constructor
+  // ---------------------------------------------------------------------------
+
+  /// Creates an [IslandMapControllerManager].
+  ///
+  /// Pass the [controller] received from the [MapboxMap] widget's
+  /// [onMapCreated] callback. Provide [onIslandTappedCallback] to react to
+  /// island taps and [onMapInteractedCallback] for any camera movement.
+  IslandMapControllerManager({
+    required this.controller,
+    this.onIslandTappedCallback,
+    this.onMapInteractedCallback,
+  }) {
+    _assignMapInteractionListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Listener Wiring
+  // ---------------------------------------------------------------------------
+
+  void _assignMapInteractionListeners() {
+    controller.setOnMapMoveListener(_handleMapMove);
+    controller.setOnMapTapListener(_handleMapTap);
+  }
+
+  void _handleMapMove(MapContentGestureContext context) {
+    onMapInteractedCallback?.call();
+  }
+
+  Future<void> _handleMapTap(MapContentGestureContext context) async {
+    if (!_islandLayersReady) return;
+
+    // Query only the transparent tap-target layer so markers above it do not
+    // interfere, and tiny islands at low zoom are still hittable.
+    final features = await controller.queryRenderedFeatures(
+      RenderedQueryGeometry.fromScreenCoordinate(context.touchPosition),
+      RenderedQueryOptions(layerIds: [_tapTargetLayerId]),
+    );
+
+    if (features.isEmpty) return;
+
+    final feature = features.first?.queriedFeature.feature;
+    final id = feature?['id'] as String?;
+    if (id == null) return;
+
+    final props = Map<String, dynamic>.from(
+      feature?['properties'] as Map? ?? {},
+    );
+    onIslandTappedCallback?.call(id, props);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Island GeoJSON Layers
+  // ---------------------------------------------------------------------------
+
+  /// Loads [geoJsonString] (a merged [FeatureCollection] with a `visited` bool
+  /// property on each feature) into a single Mapbox source and creates three
+  /// expression-driven layers:
+  ///
+  ///   1. `islands-fill`       — colored fill only for visited islands.
+  ///   2. `islands-outline`    — outline for all islands, styled by status.
+  ///   3. `islands-tap-target` — invisible fill for hit detection only.
+  ///
+  /// Safe to call multiple times; existing layers are removed first.
+  Future<void> loadAndDrawIslands(String geoJsonString) async {
+    await _removeIslandLayersIfPresent();
+
+    await controller.style.addSource(
+      GeoJsonSource(
+        id: _sourceId,
+        data: geoJsonString,
+        // Feature IDs come from Firestore doc IDs embedded in the GeoJSON —
+        // disable auto-generation to preserve them for updateGeoJSONSourceFeatures.
+        generateId: false,
+        // Douglas-Peucker simplification during tile slicing reduces vertex count
+        // automatically at low zoom levels.
+        tolerance: 0.5,
+        // Tile buffer (px) prevents polygon seam artefacts at tile boundaries.
+        buffer: 64,
+      ),
+    );
+
+    // --- Layer 1: Conditional fill (visited islands only) ---
+    await controller.style.addLayer(
+      FillLayer(
+        id: _fillLayerId,
+        sourceId: _sourceId,
+        // Unvisited islands have opacity 0 so the fill color is irrelevant, but
+        // the layer still needs a color expression to satisfy the style spec.
+        fillColorExpression: [
+          'case',
+          [
+            '==',
+            ['get', 'visited'],
+            true,
+          ],
+          '#3b82f6', // visited: vibrant blue
+          '#000000', // unvisited: irrelevant (opacity = 0)
+        ],
+        // Zoom-interpolated opacity: ghostly at overview, solid when zoomed in.
+        fillOpacityExpression: [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          4,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            0.15,
+            0.0,
+          ],
+          9,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            0.35,
+            0.0,
+          ],
+          13,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            0.50,
+            0.0,
+          ],
+        ],
+      ),
+    );
+
+    // --- Layer 2: Outline for ALL islands ---
+    await controller.style.addLayer(
+      LineLayer(
+        id: _outlineLayerId,
+        sourceId: _sourceId,
+        lineColorExpression: [
+          'case',
+          [
+            '==',
+            ['get', 'visited'],
+            true,
+          ],
+          '#1d4ed8', // visited: deep blue
+          '#94a3b8', // unvisited: muted slate
+        ],
+        lineWidthExpression: [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          4,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            0.8,
+            0.4,
+          ],
+          9,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            1.5,
+            0.8,
+          ],
+          14,
+          [
+            'case',
+            [
+              '==',
+              ['get', 'visited'],
+              true,
+            ],
+            2.5,
+            1.2,
+          ],
+        ],
+        // Islands fade in gracefully as the user zooms towards Croatia.
+        lineOpacityExpression: [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          3,
+          0.3,
+          7,
+          1.0,
+        ],
+      ),
+    );
+
+    // --- Layer 3: Transparent fill — tap hit detection ONLY ---
+    // A dedicated layer isolates polygon taps from marker taps: markers are
+    // placed above this layer so tapping a marker does NOT fire the island
+    // callback (markers are not in this layer's query results).
+    await controller.style.addLayer(
+      FillLayer(
+        id: _tapTargetLayerId,
+        sourceId: _sourceId,
+        fillColorExpression: ['literal', '#000000'],
+        fillOpacityExpression: ['literal', 0.0],
+      ),
+    );
+
+    _islandLayersReady = true;
+  }
+
+  /// Surgically updates the `visited` flag for a single island in the active
+  /// source without reloading or re-tiling the full GeoJSON.
+  ///
+  /// The fill and outline layer expressions re-evaluate automatically on the
+  /// next frame — no layer rebuild is needed.
+  ///
+  /// Throws if [_islandLayersReady] is false — always call [loadAndDrawIslands]
+  /// before invoking this.
+  Future<void> markIslandVisited(String islandId, {bool visited = true}) async {
+    if (!_islandLayersReady) return;
+
+    await controller.style.updateGeoJSONSourceFeatures(
+      _sourceId,
+      islandId, // dataId — must match the feature's top-level `id` field
+      [
+        Feature(
+          id: islandId,
+          // geometry: null — omit to avoid re-tiling; only properties change.
+          geometry: null,
+          properties: {'visited': visited},
+        ),
+      ],
+    );
+  }
+
+  /// Removes all island-related layers and the source from the map style.
+  /// Silently absorbs errors if layers do not exist (e.g. after style reload).
+  Future<void> _removeIslandLayersIfPresent() async {
+    if (!_islandLayersReady) return;
+
+    // Layers must be removed before their source to satisfy the style spec.
+    for (final layerId in [_tapTargetLayerId, _outlineLayerId, _fillLayerId]) {
+      try {
+        await controller.style.removeStyleLayer(layerId);
+      } catch (_) {}
+    }
+    try {
+      await controller.style.removeStyleSource(_sourceId);
+    } catch (_) {}
+
+    _islandLayersReady = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Camera
+  // ---------------------------------------------------------------------------
+
+  /// Animates the camera to fit the bounding box of an island polygon.
+  ///
+  /// [coordinates] should be the flat list of `[lng, lat]` pairs extracted
+  /// from the island's GeoJSON geometry (the outer ring is sufficient).
+  /// [padding] adds screen-space inset (px) so the island is not flush with
+  /// the viewport edge; defaults to extra bottom padding for a detail sheet.
+  Future<void> flyToIslandBounds(
+    List<List<double>> coordinates, {
+    MbxEdgeInsets? padding,
+    Duration duration = const Duration(milliseconds: 900),
+  }) async {
+    if (coordinates.isEmpty) return;
+
+    // Derive axis-aligned bounding box from the coordinate ring.
+    double minLng = coordinates.first[0];
+    double maxLng = coordinates.first[0];
+    double minLat = coordinates.first[1];
+    double maxLat = coordinates.first[1];
+
+    for (final coord in coordinates) {
+      if (coord[0] < minLng) minLng = coord[0];
+      if (coord[0] > maxLng) maxLng = coord[0];
+      if (coord[1] < minLat) minLat = coord[1];
+      if (coord[1] > maxLat) maxLat = coord[1];
+    }
+
+    // Let the SDK compute the optimal zoom and center for these bounds.
+    final cameraOptions = await controller.cameraForCoordinateBounds(
+      CoordinateBounds(
+        southwest: Point(coordinates: Position(minLng, minLat)),
+        northeast: Point(coordinates: Position(maxLng, maxLat)),
+        infiniteBounds: false,
+      ),
+      padding ??
+          MbxEdgeInsets(
+            top: 72,
+            left: 48,
+            bottom: 160, // extra space for bottom detail sheet
+            right: 48,
+          ),
+      null, // bearing — preserve current
+      null, // pitch  — preserve current
+      null,
+      null,
+    );
+
+    await controller.flyTo(
+      cameraOptions,
+      MapAnimationOptions(duration: duration.inMilliseconds),
+    );
+  }
+
+  /// Flies the camera to [point] at [zoom]. Useful for focusing on a marker
+  /// or a search result without needing a bounding box.
+  Future<void> flyToPoint(
+    Point point, {
+    double zoom = 12.0,
+    double? bearing,
+    double? pitch,
+    MbxEdgeInsets? padding,
+    Duration duration = const Duration(milliseconds: 800),
+  }) async {
+    await controller.flyTo(
+      CameraOptions(
+        center: point,
+        zoom: zoom,
+        bearing: bearing,
+        pitch: pitch,
+        padding: padding,
+      ),
+      MapAnimationOptions(duration: duration.inMilliseconds),
+    );
+  }
+
+  /// Eases the camera to a full [CameraState] snapshot (center, zoom, bearing,
+  /// pitch). Pass [animate: false] for immediate jumps.
+  Future<void> updateCameraState(
+    CameraState state, {
+    Duration duration = const Duration(seconds: 1),
+    bool animate = true,
+  }) async {
+    await controller.easeTo(
+      CameraOptions(
+        center: state.center,
+        zoom: state.zoom,
+        bearing: state.bearing,
+        pitch: state.pitch,
+        padding: MbxEdgeInsets(right: 0, left: 0, top: 0, bottom: 0),
+      ),
+      MapAnimationOptions(duration: animate ? duration.inMilliseconds : 0),
+    );
+  }
+
+  /// Snapshots the current [CameraState] without triggering any animation.
+  Future<CameraState> getCurrentCameraState() async {
+    return controller.getCameraState();
+  }
+
+  /// Cancels any in-progress programmatic camera animation immediately.
+  Future<void> stopCameraAnimation() async {
+    await controller.cancelCameraAnimation();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Place / Marker Annotations
+  // ---------------------------------------------------------------------------
+
+  /// Lazily initializes and returns the [PointAnnotationManager].
+  ///
+  /// If creation is already in progress the existing future is awaited to
+  /// prevent duplicate managers. On error the lock is cleared so the next
+  /// call retries cleanly.
+  Future<PointAnnotationManager?>
+  _getOrInitializePointAnnotationManager() async {
+    if (_pointAnnotationManager != null) {
+      return _pointAnnotationManager;
+    }
+
+    // If creation is already in progress, return the existing future.
+    if (_pointManagerCreationFuture != null) {
+      return await _pointManagerCreationFuture;
+    }
+
+    // Start creation process and store the future as the lock.
+    _pointManagerCreationFuture = controller.annotations
+        .createPointAnnotationManager()
+        .then((manager) {
+          _pointAnnotationManager = manager; // Assign once complete
+          return manager;
+        })
+        .catchError((error) {
+          _pointManagerCreationFuture = null; // Clear lock so it can be retried
+          throw Exception('Failed to create PointAnnotationManager: $error');
+        });
+
+    return await _pointManagerCreationFuture;
+  }
+
+  /// Adds a single place annotation at [entry.point].
+  ///
+  /// [optionsBuilder] converts the entry into a [PointAnnotationOptions];
+  /// pass your existing [MapService.preparePointAnnotation] adapter here.
+  Future<void> addPlaceAnnotation(
+    PlaceAnnotationEntry entry, {
+    required Future<PointAnnotationOptions> Function(PlaceAnnotationEntry)
+    optionsBuilder,
+  }) async {
+    final manager = await _getOrInitializePointAnnotationManager();
+    if (manager == null) return;
+
+    final options = await optionsBuilder(entry);
+    final annotation = await manager.create(options);
+    _placeAnnotations[entry.id] = annotation;
+  }
+
+  /// Clears existing annotations and batch-draws [entries] via [createMulti]
+  /// — a single Mapbox SDK call regardless of how many entries are provided.
+  ///
+  /// Options are built concurrently on a background isolate via [compute] to
+  /// prevent jank when [entries] contains tens of markers.
+  Future<void> drawAllPlaceAnnotations(
+    List<PlaceAnnotationEntry> entries, {
+    required Future<PointAnnotationOptions> Function(PlaceAnnotationEntry)
+    optionsBuilder,
+  }) async {
+    await clearPlaceAnnotations();
+    if (entries.isEmpty) return;
+
+    final manager = await _getOrInitializePointAnnotationManager();
+    if (manager == null) return;
+
+    // Build annotation options off the UI thread.
+    final optionsList = await compute(
+      _buildAnnotationOptionsIsolate,
+      _AnnotationBuildInput(entries: entries, builder: optionsBuilder),
+    );
+
+    if (optionsList.length != entries.length) return;
+
+    final created = await manager.createMulti(optionsList);
+
+    for (int i = 0; i < created.length; i++) {
+      if (created[i] != null) {
+        _placeAnnotations[entries[i].id] = created[i]!;
+      }
+    }
+  }
+
+  /// Enlarges the marker for [placeId] to 1.5× its normal icon size and
+  /// forces a re-render by nudging the opacity value.
+  Future<void> enlargePlaceAnnotation(String placeId) async {
+    final manager = await _getOrInitializePointAnnotationManager();
+    if (manager == null) return;
+
+    final annotation = _placeAnnotations[placeId];
+    if (annotation == null) return;
+
+    annotation.iconSize = 1.5;
+    // Force re-render: opacity 1.0 is sometimes considered unchanged by the
+    // SDK, so nudge it if the annotation is already at full opacity.
+    annotation.iconOpacity = (annotation.iconOpacity != 1) ? 0.99 : 1.0;
+    await manager.update(annotation);
+  }
+
+  /// Resets the marker for [placeId] to its default size.
+  Future<void> resetPlaceAnnotationSize(String placeId) async {
+    final manager = await _getOrInitializePointAnnotationManager();
+    if (manager == null) return;
+
+    final annotation = _placeAnnotations[placeId];
+    if (annotation == null) return;
+
+    annotation.iconSize = 1.0;
+    annotation.iconOpacity = 1.0;
+    await manager.update(annotation);
+  }
+
+  /// Removes the annotation for [placeId] from the map and internal cache.
+  Future<void> removePlaceAnnotation(String placeId) async {
+    final annotation = _placeAnnotations[placeId];
+    if (annotation == null) return;
+
+    final manager = await _getOrInitializePointAnnotationManager();
+    await manager?.delete(annotation);
+    _placeAnnotations.remove(placeId);
+  }
+
+  /// Deletes all place annotations and clears internal tracking state.
+  Future<void> clearPlaceAnnotations() async {
+    final manager = await _getOrInitializePointAnnotationManager();
+    if (manager == null) return;
+
+    await manager.deleteAll();
+    _placeAnnotations.clear();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Map UI Configuration
+  // ---------------------------------------------------------------------------
+
+  /// Configures visibility of map chrome elements.
+  /// Call once inside [onStyleLoadedCallback] or just after map creation.
+  Future<void> configureMapUI({
+    bool showAttribution = false,
+    bool showLogo = false,
+    bool showScaleBar = false,
+    bool showCompass = false,
+  }) async {
+    await controller.attribution.updateSettings(
+      AttributionSettings(enabled: showAttribution),
+    );
+    await controller.logo.updateSettings(LogoSettings(enabled: showLogo));
+    await controller.scaleBar.updateSettings(
+      ScaleBarSettings(enabled: showScaleBar),
+    );
+    await controller.compass.updateSettings(
+      CompassSettings(enabled: showCompass),
+    );
+  }
+
+  /// Disables all user gesture interactions. Useful for static preview cards.
+  Future<void> disableGestures() async {
+    await controller.gestures.updateSettings(
+      GesturesSettings(
+        doubleTapToZoomInEnabled: false,
+        doubleTouchToZoomOutEnabled: false,
+        rotateEnabled: false,
+        pitchEnabled: false,
+        scrollEnabled: false,
+        pinchPanEnabled: false,
+        pinchToZoomEnabled: false,
+        quickZoomEnabled: false,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle
+  // ---------------------------------------------------------------------------
+
+  /// Removes all managed layers, sources, and annotations.
+  ///
+  /// Call inside the enclosing widget's [dispose] or the BLoC's [close] to
+  /// prevent dangling Mapbox SDK references during hot-reload cycles.
+  Future<void> dispose() async {
+    await _removeIslandLayersIfPresent();
+    await clearPlaceAnnotations();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// compute() helpers — must be top-level (not closures) for Isolate spawning.
+// ---------------------------------------------------------------------------
+
+class _AnnotationBuildInput {
+  const _AnnotationBuildInput({required this.entries, required this.builder});
+
+  final List<PlaceAnnotationEntry> entries;
+  final Future<PointAnnotationOptions> Function(PlaceAnnotationEntry) builder;
+}
+
+Future<List<PointAnnotationOptions>> _buildAnnotationOptionsIsolate(
+  _AnnotationBuildInput input,
+) async {
+  final results = <PointAnnotationOptions>[];
+  for (final entry in input.entries) {
+    results.add(await input.builder(entry));
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// GeoJSON merge helper (top-level, safe to use with compute())
+// ---------------------------------------------------------------------------
+
+/// Input type for [mergeVisitedIntoGeoJson].
+class MergeVisitedInput {
+  const MergeVisitedInput({required this.rawGeoJson, required this.visitedIds});
+
+  final String rawGeoJson;
+  final Set<String> visitedIds;
+}
+
+/// Merges a set of visited island IDs into a raw [FeatureCollection] JSON
+/// string, embedding `"visited": true/false` on each feature's properties.
+///
+/// Run inside [compute] to keep JSON parsing off the UI thread:
+/// ```dart
+/// final merged = await compute(
+///   mergeVisitedIntoGeoJson,
+///   MergeVisitedInput(rawGeoJson: cached, visitedIds: userVisited),
+/// );
+/// await mapManager.loadAndDrawIslands(merged);
+/// ```
+String mergeVisitedIntoGeoJson(MergeVisitedInput input) {
+  final fc = jsonDecode(input.rawGeoJson) as Map<String, dynamic>;
+  final features = fc['features'] as List<dynamic>;
+
+  for (final f in features) {
+    final feature = f as Map<String, dynamic>;
+    final id = feature['id'] as String?;
+    (feature['properties'] as Map<String, dynamic>)['visited'] = input
+        .visitedIds
+        .contains(id);
+  }
+
+  return jsonEncode(fc);
+}
