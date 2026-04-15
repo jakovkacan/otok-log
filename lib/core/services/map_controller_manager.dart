@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'; // For Color, IconData
+import 'package:flutter/services.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:otoklog/core/utils/map_coordinate_utils.dart';
+import 'package:otoklog/features/map/domain/entities/place_annotation.dart';
 
 // ---------------------------------------------------------------------------
 // Typedefs
@@ -51,7 +54,7 @@ class PlaceAnnotationEntry {
 ///   - Animates the camera to fit island bounding boxes.
 ///   - Draws and manages place/marker [PointAnnotation]s.
 ///   - Provides surgical visited-state updates without full source reloads.
-class IslandMapControllerManager {
+class MapControllerManager {
   /* #region Properties */
 
   /// The underlying Mapbox map controller.
@@ -82,6 +85,9 @@ class IslandMapControllerManager {
   /// All active place annotations, keyed by their domain [placeId].
   final Map<String, PointAnnotation> _placeAnnotations = {};
 
+  /// Cached camera bounds keyed by island feature id.
+  final Map<String, CoordinateBounds> _islandBoundsById = {};
+
   // --- Callbacks ---
 
   /// Fired when the user taps an island polygon.
@@ -96,12 +102,12 @@ class IslandMapControllerManager {
   // Constructor
   // ---------------------------------------------------------------------------
 
-  /// Creates an [IslandMapControllerManager].
+  /// Creates an [MapControllerManager].
   ///
   /// Pass the [controller] received from the [MapboxMap] widget's
   /// [onMapCreated] callback. Provide [onIslandTappedCallback] to react to
   /// island taps and [onMapInteractedCallback] for any camera movement.
-  IslandMapControllerManager({
+  MapControllerManager({
     required this.controller,
     this.onIslandTappedCallback,
     this.onMapInteractedCallback,
@@ -135,12 +141,16 @@ class IslandMapControllerManager {
     if (features.isEmpty) return;
 
     final feature = features.first?.queriedFeature.feature;
-    final id = feature?['id'] as String?;
-    if (id == null) return;
+    if (feature == null) return;
 
     final props = Map<String, dynamic>.from(
-      feature?['properties'] as Map? ?? {},
+      feature['properties'] as Map? ?? {},
     );
+    final id = (feature['id'] ?? props['id'] ?? props['@id'])?.toString();
+    if (id == null || id.isEmpty) return;
+
+    debugPrint('[Map] Tapped island id: $id');
+
     onIslandTappedCallback?.call(id, props);
   }
 
@@ -159,6 +169,7 @@ class IslandMapControllerManager {
   /// Safe to call multiple times; existing layers are removed first.
   Future<void> loadAndDrawIslands(String geoJsonString) async {
     await _removeIslandLayersIfPresent();
+    _cacheIslandCoordinates(geoJsonString);
 
     await controller.style.addSource(
       GeoJsonSource(
@@ -189,7 +200,7 @@ class IslandMapControllerManager {
             ['get', 'visited'],
             true,
           ],
-          '#3b82f6', // visited: vibrant blue
+          '#003566', // visited: vibrant blue
           '#000000', // unvisited: irrelevant (opacity = 0)
         ],
         // Zoom-interpolated opacity: ghostly at overview, solid when zoomed in.
@@ -235,70 +246,70 @@ class IslandMapControllerManager {
     );
 
     // --- Layer 2: Outline for ALL islands ---
-    await controller.style.addLayer(
-      LineLayer(
-        id: _outlineLayerId,
-        sourceId: _sourceId,
-        lineColorExpression: [
-          'case',
-          [
-            '==',
-            ['get', 'visited'],
-            true,
-          ],
-          '#1d4ed8', // visited: deep blue
-          '#94a3b8', // unvisited: muted slate
-        ],
-        lineWidthExpression: [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          4,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            0.8,
-            0.4,
-          ],
-          9,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            1.5,
-            0.8,
-          ],
-          14,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            2.5,
-            1.2,
-          ],
-        ],
-        // Islands fade in gracefully as the user zooms towards Croatia.
-        lineOpacityExpression: [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          3,
-          0.3,
-          7,
-          1.0,
-        ],
-      ),
-    );
+    // await controller.style.addLayer(
+    //   LineLayer(
+    //     id: _outlineLayerId,
+    //     sourceId: _sourceId,
+    //     lineColorExpression: [
+    //       'case',
+    //       [
+    //         '==',
+    //         ['get', 'visited'],
+    //         true,
+    //       ],
+    //       '#1d4ed8', // visited: deep blue
+    //       '#94a3b8', // unvisited: muted slate
+    //     ],
+    //     lineWidthExpression: [
+    //       'interpolate',
+    //       ['linear'],
+    //       ['zoom'],
+    //       4,
+    //       [
+    //         'case',
+    //         [
+    //           '==',
+    //           ['get', 'visited'],
+    //           true,
+    //         ],
+    //         0.8,
+    //         0.4,
+    //       ],
+    //       9,
+    //       [
+    //         'case',
+    //         [
+    //           '==',
+    //           ['get', 'visited'],
+    //           true,
+    //         ],
+    //         1.5,
+    //         0.8,
+    //       ],
+    //       14,
+    //       [
+    //         'case',
+    //         [
+    //           '==',
+    //           ['get', 'visited'],
+    //           true,
+    //         ],
+    //         2.5,
+    //         1.2,
+    //       ],
+    //     ],
+    //     // Islands fade in gracefully as the user zooms towards Croatia.
+    //     lineOpacityExpression: [
+    //       'interpolate',
+    //       ['linear'],
+    //       ['zoom'],
+    //       3,
+    //       0.3,
+    //       7,
+    //       1.0,
+    //     ],
+    //   ),
+    // );
 
     // --- Layer 3: Transparent fill — tap hit detection ONLY ---
     // A dedicated layer isolates polygon taps from marker taps: markers are
@@ -341,6 +352,98 @@ class IslandMapControllerManager {
     );
   }
 
+  Future<void> highlightIsland(String islandId) async {
+    await controller.style.setStyleLayerProperty(
+      'islands-fill',
+      'fill-color',
+      jsonEncode([
+        'case',
+        [
+          '==',
+          ['get', 'id'],
+          islandId,
+        ],
+        '#f97316', // highlight
+        '#3b82f6', // default
+      ]),
+    );
+  }
+
+  Future<void> clearHighlight() async {
+    await controller.style.setStyleLayerProperty(
+      'islands-fill',
+      'fill-color',
+      '#3b82f6',
+    );
+  }
+
+  Future<void> replaceVisitedFromAsset(
+    String geoJsonAsset,
+    Set<String> visitedIds,
+  ) async {
+    final raw = await rootBundle.loadString(geoJsonAsset);
+    final fc = jsonDecode(raw) as Map<String, dynamic>;
+
+    for (final feature in fc['features'] as List) {
+      final id = (feature['properties'] as Map)['id'] as String?;
+      (feature['properties'] as Map)['visited'] = visitedIds.contains(id);
+    }
+
+    await controller.style.setStyleSourceProperty(
+      _sourceId,
+      'data',
+      jsonEncode(fc),
+    );
+
+    await controller.style.setStyleLayerProperty(
+      'islands-fill',
+      'fill-color',
+      jsonEncode([
+        'case',
+        [
+          '==',
+          ['get', 'visited'],
+          true,
+        ],
+        '#22c55e',
+        '#3b82f6',
+      ]),
+    );
+  }
+
+  Future<void> patchIslandVisited({
+    required String islandId,
+    required bool visited,
+  }) async {
+    await markIslandVisited(islandId, visited: visited);
+  }
+
+  Future<void> patchIslandsVisited({
+    required String islandId,
+    required bool visited,
+  }) async {
+    await markIslandVisited(islandId, visited: visited);
+  }
+
+  Future<double> currentZoom() async {
+    return (await controller.getCameraState()).zoom;
+  }
+
+  Future<void> setMapStyle(String styleUri) async {
+    await controller.loadStyleURI(styleUri);
+  }
+
+  Future<void> swapGeoJsonLod(double zoom) async {
+    // Intentionally disabled.
+    // GeoJSON is fetched from server config; do not replace source data from
+    // app assets. Mapbox handles visual detail by zoom level internally.
+  }
+
+  // Called on camera idle:
+  Future<void> onCameraIdle() async {
+    // Intentionally a no-op; keep for backward compatibility.
+  }
+
   /// Removes all island-related layers and the source from the map style.
   /// Silently absorbs errors if layers do not exist (e.g. after style reload).
   Future<void> _removeIslandLayersIfPresent() async {
@@ -365,42 +468,26 @@ class IslandMapControllerManager {
 
   /// Animates the camera to fit the bounding box of an island polygon.
   ///
-  /// [coordinates] should be the flat list of `[lng, lat]` pairs extracted
-  /// from the island's GeoJSON geometry (the outer ring is sufficient).
+  /// The island ring coordinates are resolved from the cached GeoJSON loaded
+  /// by [loadAndDrawIslands].
   /// [padding] adds screen-space inset (px) so the island is not flush with
   /// the viewport edge; defaults to extra bottom padding for a detail sheet.
   Future<void> flyToIslandBounds(
-    List<List<double>> coordinates, {
+    String islandId, {
     MbxEdgeInsets? padding,
     Duration duration = const Duration(milliseconds: 900),
   }) async {
-    if (coordinates.isEmpty) return;
-
-    // Derive axis-aligned bounding box from the coordinate ring.
-    double minLng = coordinates.first[0];
-    double maxLng = coordinates.first[0];
-    double minLat = coordinates.first[1];
-    double maxLat = coordinates.first[1];
-
-    for (final coord in coordinates) {
-      if (coord[0] < minLng) minLng = coord[0];
-      if (coord[0] > maxLng) maxLng = coord[0];
-      if (coord[1] < minLat) minLat = coord[1];
-      if (coord[1] > maxLat) maxLat = coord[1];
-    }
+    final bounds = _islandBoundsById[islandId];
+    if (bounds == null) return;
 
     // Let the SDK compute the optimal zoom and center for these bounds.
     final cameraOptions = await controller.cameraForCoordinateBounds(
-      CoordinateBounds(
-        southwest: Point(coordinates: Position(minLng, minLat)),
-        northeast: Point(coordinates: Position(maxLng, maxLat)),
-        infiniteBounds: false,
-      ),
+      bounds,
       padding ??
           MbxEdgeInsets(
             top: 72,
             left: 48,
-            bottom: 160, // extra space for bottom detail sheet
+            bottom: 72,
             right: 48,
           ),
       null, // bearing — preserve current
@@ -523,24 +610,14 @@ class IslandMapControllerManager {
   ///
   /// Options are built concurrently on a background isolate via [compute] to
   /// prevent jank when [entries] contains tens of markers.
-  Future<void> drawAllPlaceAnnotations(
-    List<PlaceAnnotationEntry> entries, {
-    required Future<PointAnnotationOptions> Function(PlaceAnnotationEntry)
-    optionsBuilder,
-  }) async {
+  Future<void> drawAllPlaceAnnotations(List<PlaceAnnotation> entries) async {
     await clearPlaceAnnotations();
     if (entries.isEmpty) return;
 
     final manager = await _getOrInitializePointAnnotationManager();
     if (manager == null) return;
 
-    // Build annotation options off the UI thread.
-    final optionsList = await compute(
-      _buildAnnotationOptionsIsolate,
-      _AnnotationBuildInput(entries: entries, builder: optionsBuilder),
-    );
-
-    if (optionsList.length != entries.length) return;
+    final optionsList = entries.map(_buildPointAnnotationOptions).toList();
 
     final created = await manager.createMulti(optionsList);
 
@@ -599,6 +676,44 @@ class IslandMapControllerManager {
     _placeAnnotations.clear();
   }
 
+  void _cacheIslandCoordinates(String geoJsonString) {
+    _islandBoundsById.clear();
+
+    final decoded = jsonDecode(geoJsonString) as Map<String, dynamic>;
+    final features =
+        (decoded['features'] as List?)?.cast<dynamic>() ?? const [];
+
+    for (final rawFeature in features) {
+      final feature = rawFeature as Map<String, dynamic>;
+      final id = _extractFeatureId(feature);
+      if (id == null || id.isEmpty) continue;
+
+      final geometry = feature['geometry'] as Map<String, dynamic>?;
+      final bounds = coordinateBoundsFromGeoJsonGeometry(geometry);
+      if (bounds == null) continue;
+
+      _islandBoundsById[id] = bounds;
+    }
+  }
+
+  String? _extractFeatureId(Map<String, dynamic> feature) {
+    final topLevelId = feature['id']?.toString();
+    if (topLevelId != null && topLevelId.isNotEmpty) return topLevelId;
+
+    final props = feature['properties'] as Map<String, dynamic>?;
+    return (props?['id'] ?? props?['@id'])?.toString();
+  }
+
+
+  PointAnnotationOptions _buildPointAnnotationOptions(PlaceAnnotation entry) {
+    return PointAnnotationOptions(
+      geometry: Point(coordinates: entry.coordinates),
+      iconImage: entry.iconImageName,
+      iconSize: entry.iconSize,
+      textField: entry.label,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Map UI Configuration
   // ---------------------------------------------------------------------------
@@ -651,27 +766,6 @@ class IslandMapControllerManager {
     await _removeIslandLayersIfPresent();
     await clearPlaceAnnotations();
   }
-}
-
-// ---------------------------------------------------------------------------
-// compute() helpers — must be top-level (not closures) for Isolate spawning.
-// ---------------------------------------------------------------------------
-
-class _AnnotationBuildInput {
-  const _AnnotationBuildInput({required this.entries, required this.builder});
-
-  final List<PlaceAnnotationEntry> entries;
-  final Future<PointAnnotationOptions> Function(PlaceAnnotationEntry) builder;
-}
-
-Future<List<PointAnnotationOptions>> _buildAnnotationOptionsIsolate(
-  _AnnotationBuildInput input,
-) async {
-  final results = <PointAnnotationOptions>[];
-  for (final entry in input.entries) {
-    results.add(await input.builder(entry));
-  }
-  return results;
 }
 
 // ---------------------------------------------------------------------------

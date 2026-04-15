@@ -7,6 +7,7 @@ import 'package:otoklog/core/enums/map_style.dart';
 import 'package:otoklog/core/localization/generated/app_localizations.dart';
 import 'package:otoklog/core/location/permission/location_permission_bloc.dart';
 import 'package:otoklog/core/routing/app_router.dart';
+import 'package:otoklog/core/services/geojson/geojson_config_service.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
@@ -15,12 +16,22 @@ import 'package:otoklog/injection_container.dart' as di;
 class MapScreen extends StatelessWidget {
   const MapScreen({super.key});
 
+  MapBloc _bootstrapMapBloc() {
+    final bloc = di.sl<MapBloc>()..add(const MapLoadInitialized());
+
+    final geoJson = di.sl<GeoJsonConfigService>().requireContent();
+    bloc.add(
+      IslandsGeoJsonLoaded(geoJson: geoJson, visitedIds: const <String>{}),
+    );
+    return bloc;
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
         BlocProvider<MapBloc>(
-          create: (context) => di.sl<MapBloc>(), //..add(MapLoadInitialized()),
+          create: (context) => _bootstrapMapBloc(),
         ),
         BlocProvider(
           create: (context) =>
@@ -269,7 +280,7 @@ class _MapWidget extends StatelessWidget {
       CompassSettings(fadeWhenFacingNorth: false),
     );
     controller.scaleBar.updateSettings(ScaleBarSettings(isMetricUnits: true));
-    // context.read<MapBloc>().add(MapCreated(controller: controller));
+    context.read<MapBloc>().add(MapCreated(controller));
   }
 
   @override
@@ -279,8 +290,7 @@ class _MapWidget extends StatelessWidget {
     return MapWidget(
       styleUri: getMapStyleUrl(mapStyle),
       onMapCreated: _onMapCreated,
-      onTapListener: (_) {},
-      onMapIdleListener: (_) {},
+      onMapIdleListener: (_) => context.read<MapBloc>().add(const MapCameraIdle()),
     );
   }
 }

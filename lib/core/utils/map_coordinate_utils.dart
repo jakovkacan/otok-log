@@ -99,3 +99,63 @@ Float32List getMapDataAtIndex(Float32List mapData, int index) {
 
 double getLatitude(Float32List coords, int index) => coords[index * 2];
 double getLongitude(Float32List coords, int index) => coords[index * 2 + 1];
+
+/// Builds a flat list of outer-ring points from Polygon/MultiPolygon GeoJSON.
+List<Point> geoJsonOuterRingPoints(Map<String, dynamic>? geometry) {
+  if (geometry == null) return const <Point>[];
+
+  final type = geometry['type']?.toString();
+  final coordinates = geometry['coordinates'];
+  final points = <Point>[];
+
+  if (type == 'Polygon' && coordinates is List && coordinates.isNotEmpty) {
+    final ring = coordinates.first;
+    if (ring is List) {
+      points.addAll(_ringToPoints(ring));
+    }
+  }
+
+  if (type == 'MultiPolygon' && coordinates is List) {
+    for (final polygon in coordinates) {
+      if (polygon is List && polygon.isNotEmpty) {
+        final ring = polygon.first;
+        if (ring is List) {
+          points.addAll(_ringToPoints(ring));
+        }
+      }
+    }
+  }
+
+  return points;
+}
+
+/// Returns bounds for Polygon/MultiPolygon GeoJSON, or null if invalid.
+CoordinateBounds? coordinateBoundsFromGeoJsonGeometry(
+  Map<String, dynamic>? geometry,
+) {
+  final points = geoJsonOuterRingPoints(geometry);
+  if (points.isEmpty) return null;
+
+  return CoordinateBounds(
+    southwest: findSouthwestPoint(points),
+    northeast: findNortheastPoint(points),
+    infiniteBounds: false,
+  );
+}
+
+List<Point> _ringToPoints(List<dynamic> ring) {
+  final points = <Point>[];
+
+  for (final coord in ring) {
+    if (coord is List && coord.length >= 2) {
+      final lng = (coord[0] as num?)?.toDouble();
+      final lat = (coord[1] as num?)?.toDouble();
+      if (lng != null && lat != null) {
+        points.add(Point(coordinates: Position(lng, lat)));
+      }
+    }
+  }
+
+  return points;
+}
+
