@@ -10,6 +10,7 @@ import 'package:otoklog/features/auth/presentation/screens/finish_register_scree
 import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
 import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
+import 'package:otoklog/features/settings/presentation/screens/settings_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -132,6 +133,10 @@ GoRouter createRouter(AuthBloc authBloc) {
       GoRoute(
         path: AppRoutePaths.finishRegister,
         builder: (context, state) => const FinishRegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutePaths.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
     redirect: (BuildContext context, GoRouterState state) {

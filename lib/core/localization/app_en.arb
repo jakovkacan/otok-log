@@ -23,12 +23,23 @@
   "pleaseEnterUsername": "Please enter a username.",
   "completeRegistration": "Complete Registration",
 
+  "loading": "Loading...",
+  "fetchingData": "Fetching data...",
+
   "error": "Error",
+  "errorGeneric": "An error occurred. Please try again.",
   "errorUnexpected": "An unexpected error occurred. Please try again later.",
   "errorNoInternetTitle": "No Internet Connection",
   "errorNoInternetContent": "Please check your internet connection and try again.",
+  "errorLocationServicesDisabled": "Location services are disabled. Please enable them in settings.",
+  "errorLocationPermissionDenied": "Location permission denied.",
+  "errorLocationPermissionDeniedForever": "Location permission permanently denied. Please enable it in settings.",
 
   "settings": "Settings",
   "settingsLanguage": "Language",
-  "settingsLanguageEnglish": "English"
+  "settingsLanguageEnglish": "English",
+  "settingsMapStyleNormal": "Normal",
+  "settingsMapStyleSatellite": "Satellite",
+  "settingsMapStyleDark": "Dark",
+  "settingsMapStyleLight": "Light"
 }

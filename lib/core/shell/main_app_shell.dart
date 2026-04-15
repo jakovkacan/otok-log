@@ -129,18 +129,18 @@ class _MainAppShellState extends State<MainAppShell> {
                 // selectedColor: AppTheme.themeGreen,
               ),
 
+              /// Passport
+              SalomonBottomBarItem(
+                icon: Icon(FIcons.bookMarked),
+                title: Text('Pass'),
+                // selectedColor: AppTheme.themeBlueLight,
+              ),
+
               /// Friends
               SalomonBottomBarItem(
                 icon: Icon(FIcons.users),
                 title: Text('Friends'),
                 // selectedColor: AppTheme.themeGreenLight,
-              ),
-
-              /// Passport
-              SalomonBottomBarItem(
-                icon: Icon(FIcons.bookMarked),
-                title: Text('Passport'),
-                // selectedColor: AppTheme.themeBlueLight,
               ),
             ],
           ),

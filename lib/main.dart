@@ -1,4 +1,3 @@
-
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +7,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+import 'package:otoklog/core/config/app_config.dart';
 import 'package:otoklog/core/localization/locale_manager.dart';
 import 'package:otoklog/core/services/connectivity_service.dart';
+import 'package:otoklog/core/services/geojson/geojson_config_service.dart';
 import 'package:otoklog/core/widgets/no_internet_screen.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
@@ -33,9 +35,15 @@ void main() async {
 
     await di.sl<ConnectivityService>().checkInitialConnection();
 
+    await di.sl<GeoJsonConfigService>().initialize();
+
+    MapboxOptions.setAccessToken(AppConfig.mapboxAccessToken);
+
     timeDilation = 1.0;
 
     runApp(const App());
+  } on GeoJsonInitException catch (e) {
+    print(e);
   } catch (e, stackTrace) {
     print('Failed to initialize the app error: $e, stackTrace: $stackTrace');
   }
