@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:otoklog/core/enums/map_style.dart';
 import 'package:otoklog/core/localization/generated/app_localizations.dart';
 import 'package:otoklog/core/localization/locale_manager.dart';
 import 'package:otoklog/core/utils/show_toast.dart';
@@ -60,6 +61,8 @@ class _SettingsBody extends StatelessWidget {
     return ListView(
       children: [
         LocaleSelectorTile(currentLocale: state.locale),
+        const SizedBox(height: 12),
+        MapStyleSelectorTile(currentStyle: state.mapStyle),
         const SizedBox(height: 24),
       ],
     );
@@ -102,3 +105,38 @@ class LocaleSelectorTile extends StatelessWidget {
     );
   }
 }
+
+// ─── Map Style Selector ──────────────────────────────────────────────────────
+
+class MapStyleSelectorTile extends StatelessWidget {
+  final MapStyle currentStyle;
+
+  const MapStyleSelectorTile({super.key, required this.currentStyle});
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
+    return FSelect<MapStyle>(
+      control: .managed(
+        initial: currentStyle,
+        onChange: (style) {
+          if (style != null) {
+            context.read<SettingsBloc>().add(SettingsMapStyleChanged(style));
+          }
+        },
+      ),
+      label: Text(localizations.settingsMapStyle),
+      items: Map.fromEntries(
+        MapStyle.values.map(
+          (style) => MapEntry(getMapStyleName(style, localizations), style),
+        ),
+      ),
+      prefixBuilder: (context, style, set) => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16.0),
+        child: Icon(FIcons.map),
+      ),
+    );
+  }
+}
+

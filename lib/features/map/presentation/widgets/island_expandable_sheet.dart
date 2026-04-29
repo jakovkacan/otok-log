@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/theme/app_theme.dart';
+import 'package:otoklog/core/widgets/geojson_island_painter.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
-import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
+import 'package:otoklog/injection_container.dart' as di;
 import 'package:smooth_sheets/smooth_sheets.dart';
 
 const double _kHeaderHeight = 130.0;
@@ -14,14 +16,15 @@ class IslandExpandableSheet extends StatefulWidget {
   const IslandExpandableSheet({
     super.key,
     required this.island,
-    required this.mapBloc,
+    required this.onDismissed,
+    required this.onVisitedToggle,
+    required this.onWishlistToggle,
   });
 
   final IslandSummary island;
-
-  /// Direct reference to the MapBloc — passed in because the sheet is rendered
-  /// in a modal route outside the MapScreen's widget tree.
-  final MapBloc mapBloc;
+  final VoidCallback onDismissed;
+  final ValueChanged<bool> onVisitedToggle;
+  final ValueChanged<bool> onWishlistToggle;
 
   @override
   State<IslandExpandableSheet> createState() => _IslandExpandableSheetState();
@@ -49,7 +52,7 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
     if (metrics == null) return;
     if (metrics < 100 && !_isDismissing) {
       _isDismissing = true;
-      widget.mapBloc.add(const IslandPreviewDismissed());
+      widget.onDismissed();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) GoRouter.of(context).pop();
       });
@@ -59,7 +62,7 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
   void _dismiss() {
     if (_isDismissing) return;
     _isDismissing = true;
-    widget.mapBloc.add(const IslandPreviewDismissed());
+    widget.onDismissed();
     _sheetController
         .animateTo(const SheetOffset(0.0))
         .then((_) {
@@ -139,12 +142,14 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
                   expandAnim: expandAnim,
                   onDismiss: _dismiss,
                   onVisitedToggle: () {
+                    final wasVisited = _isVisited;
                     setState(() => _isVisited = !_isVisited);
-                    widget.mapBloc.add(IslandVisitedToggled(widget.island.id));
+                    widget.onVisitedToggle(wasVisited);
                   },
                   onWishlistToggle: () {
+                    final wasWishlisted = _isWishlisted;
                     setState(() => _isWishlisted = !_isWishlisted);
-                    widget.mapBloc.add(IslandWishlistToggled(widget.island.id));
+                    widget.onWishlistToggle(wasWishlisted);
                   },
                   onExpand: () => _sheetController.animateTo(
                     const SheetOffset(1.0),
@@ -461,6 +466,8 @@ class _ExpandedDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final geoJsonIndex = di.sl<GeoJsonIslandIndex>();
+    final lookupKeys = _buildGeoJsonLookupKeys(island);
 
     final altNames = [
       if (island.nameEn != null) island.nameEn!,
@@ -486,6 +493,28 @@ class _ExpandedDetails extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
+        Center(
+          child: SizedBox(
+            width: double.infinity,
+            height: 300,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: CachedIslandOutlineWidget(
+                islandId: island.id,
+                index: geoJsonIndex,
+                lookupKeys: lookupKeys,
+                fillColor: AppTheme.primary.withValues(alpha: 0.15),
+                strokeColor: AppTheme.primary,
+                strokeWidth: 1.2,
+                padding: const EdgeInsets.all(28),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
         if (island.population != null) ...[
           _InfoRow(
             icon: Icons.people_outline,
@@ -504,6 +533,26 @@ class _ExpandedDetails extends StatelessWidget {
     );
   }
 }
+
+List<String> _buildGeoJsonLookupKeys(IslandSummary island) {
+  final keys = <String>[];
+
+  keys.add(island.id);
+  if (island.wikidata != null) keys.add(island.wikidata!);
+  if (island.wikipedia != null) {
+    keys.add(island.wikipedia!);
+    final parts = island.wikipedia!.split(':');
+    if (parts.length > 1) keys.add(parts.sublist(1).join(':'));
+  }
+  if (island.name.isNotEmpty) keys.add(island.name);
+  if (island.nameEn != null) keys.add(island.nameEn!);
+  if (island.nameIt != null) keys.add(island.nameIt!);
+  if (island.nameLa != null) keys.add(island.nameLa!);
+
+  return keys;
+}
+
+// ── Info row (icon + label + value) ───────────────────────────────────────────
 
 class _InfoRow extends StatelessWidget {
   const _InfoRow({

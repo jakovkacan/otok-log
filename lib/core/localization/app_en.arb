@@ -38,6 +38,7 @@
   "settings": "Settings",
   "settingsLanguage": "Language",
   "settingsLanguageEnglish": "English",
+  "settingsMapStyle": "Map style",
   "settingsMapStyleNormal": "Normal",
   "settingsMapStyleSatellite": "Satellite",
   "settingsMapStyleDark": "Dark",
