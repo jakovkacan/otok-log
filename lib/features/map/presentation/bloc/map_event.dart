@@ -10,8 +10,6 @@ sealed class MapEvent extends Equatable {
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
 /// Fires once on screen init. Transitions MapInitial → MapLoadInProgress.
-/// The caller (screen or repository) is responsible for subsequently adding
-/// [IslandsGeoJsonLoaded] once the asset/cache string is resolved.
 final class MapLoadInitialized extends MapEvent {
   const MapLoadInitialized();
 }
@@ -28,38 +26,36 @@ final class MapCreated extends MapEvent {
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
-/// GeoJSON FeatureCollection string ready (from cache, asset, or network),
-/// plus the current set of visited island IDs from local storage / Firestore.
-/// The merge of `visited` flags into GeoJSON properties happens in an isolate
-/// inside the bloc before the data reaches the controller manager.
+/// GeoJSON FeatureCollection string ready (from cache, asset, or network).
+/// Visited/wishlisted flags come from the user stream via [UserIslandIdsRefreshed].
 final class IslandsGeoJsonLoaded extends MapEvent {
-  const IslandsGeoJsonLoaded({required this.geoJson, required this.visitedIds});
+  const IslandsGeoJsonLoaded({required this.geoJson});
 
   final String geoJson;
-  final Set<String> visitedIds;
 
   @override
-  List<Object?> get props => [geoJson, visitedIds];
+  List<Object?> get props => [geoJson];
 }
 
-/// Visited IDs changed externally (e.g. Firestore listener) while the map is
-/// already bootstrapped. Triggers a surgical feature-state patch for each
-/// changed ID rather than a full reload.
-final class VisitedIdsRefreshed extends MapEvent {
-  const VisitedIdsRefreshed(this.visitedIds);
+/// Visited and wishlisted IDs changed (Firestore user-document listener).
+/// Pre-bootstrap: updates pending IDs used in the initial GeoJSON merge.
+/// Post-bootstrap: triggers surgical GeoJSON source-data patches for each changed ID.
+final class UserIslandIdsRefreshed extends MapEvent {
+  const UserIslandIdsRefreshed({
+    required this.visitedIds,
+    required this.wishlistedIds,
+  });
 
   final Set<String> visitedIds;
+  final Set<String> wishlistedIds;
 
   @override
-  List<Object?> get props => [visitedIds];
+  List<Object?> get props => [visitedIds, wishlistedIds];
 }
 
 // ── Island interaction ───────────────────────────────────────────────────────
 
-/// Fired by the manager's `onIslandTappedCallback`. [featureId] is the raw
-/// OSM relation string (e.g. "relation/2853086"); [properties] is the full
-/// JSON properties map from the tapped feature — used to build [IslandSummary]
-/// without needing a separate lookup table.
+/// Fired by the manager's `onIslandTappedCallback`.
 final class IslandFeatureTapped extends MapEvent {
   const IslandFeatureTapped({
     required this.featureId,
@@ -73,13 +69,13 @@ final class IslandFeatureTapped extends MapEvent {
   List<Object?> get props => [featureId, properties];
 }
 
-/// Bottom sheet / preview dismissed (back-button, drag-down, or background tap).
+/// Bottom sheet / preview dismissed.
 final class IslandPreviewDismissed extends MapEvent {
   const IslandPreviewDismissed();
 }
 
-/// Toggle the visited state of a single island. Causes a surgical
-/// feature-state patch via [IslandMapControllerManager.patchIslandVisited].
+/// Toggle the visited state of a single island. Optimistically updates state
+/// and persists to Firestore; the user-document stream confirms asynchronously.
 final class IslandVisitedToggled extends MapEvent {
   const IslandVisitedToggled(this.islandId);
 
@@ -89,8 +85,18 @@ final class IslandVisitedToggled extends MapEvent {
   List<Object?> get props => [islandId];
 }
 
-/// Fly camera to fit the bounds of [islandId]. The manager resolves the bounds
-/// from the cached GeoJSON geometry; padding accounts for a bottom sheet.
+/// Toggle the wishlisted state of a single island. Same optimistic pattern
+/// as [IslandVisitedToggled].
+final class IslandWishlistToggled extends MapEvent {
+  const IslandWishlistToggled(this.islandId);
+
+  final String islandId;
+
+  @override
+  List<Object?> get props => [islandId];
+}
+
+/// Fly camera to fit the bounds of [islandId].
 final class FlyToIsland extends MapEvent {
   const FlyToIsland(this.islandId);
 
@@ -103,7 +109,6 @@ final class FlyToIsland extends MapEvent {
 // ── Annotations ──────────────────────────────────────────────────────────────
 
 /// Replace the entire set of place/location annotations on the map.
-/// Pass an empty list to remove all without clearing the state field.
 final class PlaceAnnotationsUpdated extends MapEvent {
   const PlaceAnnotationsUpdated(this.annotations);
 
@@ -120,21 +125,17 @@ final class PlaceAnnotationsCleared extends MapEvent {
 
 // ── Camera / style ───────────────────────────────────────────────────────────
 
-/// Camera finished moving. Used for LOD (Level-of-Detail) GeoJSON swaps:
-/// swap to a simplified geometry asset at low zoom, full-res at high zoom.
-/// Debounced inside the handler — rapid idle events do not cause repeated reloads.
+/// Camera finished moving.
 final class MapCameraIdle extends MapEvent {
   const MapCameraIdle();
 }
 
 /// Map widget is no longer visible (tab switch, pop, etc.).
-/// Dismisses any active preview so state stays consistent.
 final class MapUnfocused extends MapEvent {
   const MapUnfocused();
 }
 
 /// Swap the Mapbox style URI (e.g. Streets → Satellite).
-/// Triggers a full layer re-draw since style changes destroy all custom layers.
 final class UpdateMapStyle extends MapEvent {
   const UpdateMapStyle(this.styleUri);
 

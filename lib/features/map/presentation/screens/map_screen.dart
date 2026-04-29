@@ -18,11 +18,8 @@ class MapScreen extends StatelessWidget {
 
   MapBloc _bootstrapMapBloc() {
     final bloc = di.sl<MapBloc>()..add(const MapLoadInitialized());
-
     final geoJson = di.sl<GeoJsonConfigService>().requireContent();
-    bloc.add(
-      IslandsGeoJsonLoaded(geoJson: geoJson, visitedIds: const <String>{}),
-    );
+    bloc.add(IslandsGeoJsonLoaded(geoJson: geoJson));
     return bloc;
   }
 
@@ -117,7 +114,28 @@ class _BodyState extends State<_Body> {
       //   //     (previous is MapMarkerPreviewActive &&
       //   //         current is! MapMarkerPreviewActive)
       // },
+      listenWhen: (previous, current) =>
+          (previous is! IslandPreviewActive && current is IslandPreviewActive) ||
+          (previous is IslandPreviewActive && current is! IslandPreviewActive),
       listener: (stateContext, state) {
+        if (state is IslandPreviewActive) {
+          context.push(
+            AppRoutePaths.islandPreview,
+            extra: {
+              'island': state.selectedIsland,
+              'mapBloc': context.read<MapBloc>(),
+            },
+          );
+          return;
+        }
+        // State left IslandPreviewActive externally (e.g. MapUnfocused) —
+        // pop the route if it's still on top.
+        final router = GoRouter.of(context);
+        final lastPath =
+            router.routerDelegate.currentConfiguration.last.route.path;
+        if (lastPath == 'island-preview') {
+          router.pop();
+        }
         // if (state is MapLocationError) {
         //   showToast(
         //     context,

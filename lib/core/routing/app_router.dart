@@ -9,8 +9,12 @@ import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
+import 'package:otoklog/features/map/domain/entities/island_summary.dart';
+import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
+import 'package:otoklog/features/map/presentation/widgets/island_expandable_sheet.dart';
 import 'package:otoklog/features/settings/presentation/screens/settings_screen.dart';
+import 'package:smooth_sheets/smooth_sheets.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -24,6 +28,7 @@ class AppRoutePaths {
   static const String settings = '/settings';
   static const String aboutApp = '$settings/about';
   static const String map = '/map';
+  static const String islandPreview = '$map/island-preview';
   static const String explore = '/explore';
   static const String trips = '/trips';
   static const String friends = '/friends';
@@ -81,6 +86,33 @@ GoRouter createRouter(AuthBloc authBloc) {
                 name: 'map',
                 builder: (BuildContext context, GoRouterState state) =>
                     const MapScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'island-preview',
+                    // Use root navigator so the sheet overlays the whole screen,
+                    // including the bottom navigation bar.
+                    parentNavigatorKey: navigatorKey,
+                    pageBuilder: (BuildContext context, GoRouterState state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      final island = extra?['island'] as IslandSummary?;
+                      final mapBloc = extra?['mapBloc'] as MapBloc?;
+
+                      if (island == null || mapBloc == null) {
+                        return const MaterialPage(child: SizedBox.shrink());
+                      }
+
+                      return ModalSheetPage(
+                        swipeDismissible: false,
+                        barrierColor: Colors.transparent,
+                        barrierDismissible: false,
+                        child: IslandExpandableSheet(
+                          island: island,
+                          mapBloc: mapBloc,
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

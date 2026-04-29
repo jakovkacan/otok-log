@@ -38,13 +38,13 @@ final class MapLoadFailure extends MapState {
 class MapLoadSuccess extends MapState {
   const MapLoadSuccess({
     required this.visitedIslandIds,
+    required this.wishlistedIslandIds,
     this.annotations = const [],
     this.currentStyleUri,
   });
 
-  /// IDs of islands the user has marked visited. Kept in the state so the UI
-  /// can reflect counts / progress without re-reading from storage every rebuild.
   final Set<String> visitedIslandIds;
+  final Set<String> wishlistedIslandIds;
 
   /// Currently rendered place/location annotations.
   final List<PlaceAnnotation> annotations;
@@ -54,18 +54,25 @@ class MapLoadSuccess extends MapState {
 
   MapLoadSuccess copyWith({
     Set<String>? visitedIslandIds,
+    Set<String>? wishlistedIslandIds,
     List<PlaceAnnotation>? annotations,
     String? currentStyleUri,
   }) {
     return MapLoadSuccess(
       visitedIslandIds: visitedIslandIds ?? this.visitedIslandIds,
+      wishlistedIslandIds: wishlistedIslandIds ?? this.wishlistedIslandIds,
       annotations: annotations ?? this.annotations,
       currentStyleUri: currentStyleUri ?? this.currentStyleUri,
     );
   }
 
   @override
-  List<Object?> get props => [visitedIslandIds, annotations, currentStyleUri];
+  List<Object?> get props => [
+    visitedIslandIds,
+    wishlistedIslandIds,
+    annotations,
+    currentStyleUri,
+  ];
 }
 
 /// An island polygon was tapped. The bottom sheet is showing.
@@ -74,6 +81,7 @@ class MapLoadSuccess extends MapState {
 final class IslandPreviewActive extends MapLoadSuccess {
   const IslandPreviewActive({
     required super.visitedIslandIds,
+    required super.wishlistedIslandIds,
     required this.selectedIsland,
     super.annotations,
     super.currentStyleUri,
@@ -84,12 +92,14 @@ final class IslandPreviewActive extends MapLoadSuccess {
   @override
   IslandPreviewActive copyWith({
     Set<String>? visitedIslandIds,
+    Set<String>? wishlistedIslandIds,
     List<PlaceAnnotation>? annotations,
     String? currentStyleUri,
     IslandSummary? selectedIsland,
   }) {
     return IslandPreviewActive(
       visitedIslandIds: visitedIslandIds ?? this.visitedIslandIds,
+      wishlistedIslandIds: wishlistedIslandIds ?? this.wishlistedIslandIds,
       annotations: annotations ?? this.annotations,
       currentStyleUri: currentStyleUri ?? this.currentStyleUri,
       selectedIsland: selectedIsland ?? this.selectedIsland,
