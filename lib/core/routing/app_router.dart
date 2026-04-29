@@ -9,6 +9,7 @@ import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
+import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
 import 'package:otoklog/features/explore/presentation/screens/explore_screen.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
@@ -31,6 +32,7 @@ class AppRoutePaths {
   static const String map = '/map';
   static const String islandPreview = '$map/island-preview';
   static const String explore = '/explore';
+  static const String exploreIslandPreview = '$explore/island-preview';
   static const String trips = '/trips';
   static const String friends = '/friends';
   static const String passport = '/passport';
@@ -75,6 +77,47 @@ GoRouter createRouter(AuthBloc authBloc) {
                 name: 'explore',
                 builder: (BuildContext context, GoRouterState state) =>
                     const ExploreScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'island-preview',
+                    parentNavigatorKey: navigatorKey,
+                    pageBuilder: (BuildContext context, GoRouterState state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      final island = extra?['island'] as IslandSummary?;
+                      final exploreBloc = extra?['exploreBloc'] as ExploreBloc?;
+
+                      if (island == null || exploreBloc == null) {
+                        return const MaterialPage(child: SizedBox.shrink());
+                      }
+
+                      return ModalSheetPage(
+                        swipeDismissible: true,
+                        barrierColor: Colors.transparent,
+                        barrierDismissible: true,
+                        child: IslandExpandableSheet(
+                          island: island,
+                          onDismissed: () {},
+                          onVisitedToggle: (wasVisited) {
+                            exploreBloc.add(
+                              ExploreVisitedToggled(
+                                islandId: island.id,
+                                isVisited: wasVisited,
+                              ),
+                            );
+                          },
+                          onWishlistToggle: (wasWishlisted) {
+                            exploreBloc.add(
+                              ExploreWishlistedToggled(
+                                islandId: island.id,
+                                isWishlisted: wasWishlisted,
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -103,12 +146,17 @@ GoRouter createRouter(AuthBloc authBloc) {
                       }
 
                       return ModalSheetPage(
-                        swipeDismissible: false,
+                        swipeDismissible: true,
                         barrierColor: Colors.transparent,
-                        barrierDismissible: false,
+                        barrierDismissible: true,
                         child: IslandExpandableSheet(
                           island: island,
-                          mapBloc: mapBloc,
+                          onDismissed: () =>
+                              mapBloc.add(const IslandPreviewDismissed()),
+                          onVisitedToggle: (_) =>
+                              mapBloc.add(IslandVisitedToggled(island.id)),
+                          onWishlistToggle: (_) =>
+                              mapBloc.add(IslandWishlistToggled(island.id)),
                         ),
                       );
                     },

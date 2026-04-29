@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:otoklog/core/routing/app_router.dart';
 import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/theme/app_theme.dart';
 import 'package:otoklog/core/widgets/geojson_island_painter.dart';
@@ -71,6 +73,17 @@ class _ExploreView extends StatelessWidget {
                   );
                 }
               : null;
+          final onIslandTap = isLoading
+              ? null
+              : (IslandSummary island) {
+                  context.push(
+                    AppRoutePaths.exploreIslandPreview,
+                    extra: {
+                      'island': island,
+                      'exploreBloc': exploreBloc,
+                    },
+                  );
+                };
 
           return Skeletonizer(
             enabled: isLoading,
@@ -86,6 +99,7 @@ class _ExploreView extends StatelessWidget {
                     showInactiveStatus: !isLoading,
                     onToggleVisited: onToggleVisited,
                     onToggleWishlisted: onToggleWishlisted,
+                    onIslandTap: onIslandTap,
                   ),
                 ),
                 _AllIslandsHeader(count: isLoading ? null : allIslands.length),
@@ -101,6 +115,8 @@ class _ExploreView extends StatelessWidget {
                         showInactiveStatus: !isLoading,
                         onToggleVisited: onToggleVisited,
                         onToggleWishlisted: onToggleWishlisted,
+                        onTap:
+                            onIslandTap == null ? null : () => onIslandTap(island),
                       );
                     },
                     childCount: allIslands.length,
@@ -175,6 +191,7 @@ class _FeaturedSection extends StatelessWidget {
     required this.showInactiveStatus,
     required this.onToggleVisited,
     required this.onToggleWishlisted,
+    required this.onIslandTap,
   });
 
   final List<IslandSummary> islands;
@@ -185,6 +202,7 @@ class _FeaturedSection extends StatelessWidget {
   final void Function(IslandSummary island, bool isVisited)? onToggleVisited;
   final void Function(IslandSummary island, bool isWishlisted)?
       onToggleWishlisted;
+  final void Function(IslandSummary island)? onIslandTap;
 
   @override
   Widget build(BuildContext context) {
@@ -226,6 +244,7 @@ class _FeaturedSection extends StatelessWidget {
                 onToggleWishlisted: onToggleWishlisted == null
                     ? null
                     : () => onToggleWishlisted!(island, isWishlisted),
+                onTap: onIslandTap == null ? null : () => onIslandTap!(island),
               );
             },
           ),
@@ -246,6 +265,7 @@ class _FeaturedCard extends StatelessWidget {
     required this.showInactiveStatus,
     required this.onToggleVisited,
     required this.onToggleWishlisted,
+    required this.onTap,
   });
 
   final IslandSummary island;
@@ -256,6 +276,7 @@ class _FeaturedCard extends StatelessWidget {
   final bool showInactiveStatus;
   final VoidCallback? onToggleVisited;
   final VoidCallback? onToggleWishlisted;
+  final VoidCallback? onTap;
 
   static const _gradients = [
     [Color(0xFF001D3D), Color(0xFF003566)],
@@ -272,149 +293,153 @@ class _FeaturedCard extends StatelessWidget {
       isWishlisted: isWishlisted,
     );
 
-    return Container(
-      width: 152,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: gradient,
-                ),
-              ),
-            ),
-            Positioned(
-              top: -20,
-              right: -20,
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -30,
-              left: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              left: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppTheme.secondary.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '#$rank',
-                  style: const TextStyle(
-                    color: AppTheme.primaryDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 36),
-                child: CachedIslandOutlineWidget(
-                  islandId: island.id,
-                  index: geoJsonIndex,
-                  lookupKeys: lookupKeys,
-                  fillColor: (statusColor ?? Colors.white)
-                      .withValues(alpha: 0.12),
-                  strokeColor: (statusColor ?? Colors.white)
-                      .withValues(alpha: 0.7),
-                  strokeWidth: 1.1,
-                  padding: const EdgeInsets.all(8),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: DecoratedBox(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 152,
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.5),
-                    ],
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              island.name,
-                              style: TextStyle(
-                                color: statusColor ?? Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                height: 1.1,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          _StatusIcons(
-                            isVisited: isVisited,
-                            isWishlisted: isWishlisted,
-                            activeColor: statusColor ?? Colors.white,
-                            inactiveColor: Colors.white70,
-                            size: 16,
-                            showInactive: showInactiveStatus,
-                            onVisitedTap: onToggleVisited,
-                            onWishlistedTap: onToggleWishlisted,
-                          ),
-                        ],
-                      ),
-                      if (island.population != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          _formatPopulation(island.population!),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: gradient,
                   ),
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                top: -20,
+                right: -20,
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.05),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -30,
+                left: -30,
+                child: Container(
+                  width: 140,
+                  height: 140,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.04),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.secondary.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '#$rank',
+                    style: const TextStyle(
+                      color: AppTheme.primaryDark,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 36),
+                  child: CachedIslandOutlineWidget(
+                    islandId: island.id,
+                    index: geoJsonIndex,
+                    lookupKeys: lookupKeys,
+                    fillColor: (statusColor ?? Colors.white)
+                        .withValues(alpha: 0.12),
+                    strokeColor: (statusColor ?? Colors.white)
+                        .withValues(alpha: 0.7),
+                    strokeWidth: 1.1,
+                    padding: const EdgeInsets.all(8),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.5),
+                      ],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                island.name,
+                                style: TextStyle(
+                                  color: statusColor ?? Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _StatusIcons(
+                              isVisited: isVisited,
+                              isWishlisted: isWishlisted,
+                              activeColor: statusColor ?? Colors.white,
+                              inactiveColor: Colors.white70,
+                              size: 16,
+                              showInactive: showInactiveStatus,
+                              onVisitedTap: onToggleVisited,
+                              onWishlistedTap: onToggleWishlisted,
+                            ),
+                          ],
+                        ),
+                        if (island.population != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            _formatPopulation(island.population!),
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -479,6 +504,7 @@ class _IslandListTile extends StatelessWidget {
     required this.showInactiveStatus,
     required this.onToggleVisited,
     required this.onToggleWishlisted,
+    required this.onTap,
   });
 
   final IslandSummary island;
@@ -489,6 +515,7 @@ class _IslandListTile extends StatelessWidget {
   final void Function(IslandSummary island, bool isVisited)? onToggleVisited;
   final void Function(IslandSummary island, bool isWishlisted)?
       onToggleWishlisted;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -500,6 +527,7 @@ class _IslandListTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      onTap: onTap,
       leading: SizedBox(
         width: 40,
         height: 40,
