@@ -16,6 +16,7 @@ import 'package:otoklog/core/services/location_service.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/data/repositories/firebase_auth_repository_impl.dart';
 import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
+import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
 import 'package:otoklog/features/map/data/repositories/firebase_island_repository_impl.dart';
 import 'package:otoklog/features/map/domain/repositories/island_repository.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
@@ -89,6 +90,10 @@ Future<void> init() async {
       authRepository: sl(),
       islandRepository: sl(),
     ),
+  );
+
+  sl.registerFactory<ExploreBloc>(
+    () => ExploreBloc(islandRepository: sl()),
   );
 
   //==================

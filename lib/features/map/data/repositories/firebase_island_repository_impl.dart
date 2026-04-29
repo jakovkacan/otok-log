@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/features/map/domain/repositories/island_repository.dart';
 
 class FirebaseIslandRepositoryImpl implements IslandRepository {
@@ -9,6 +10,14 @@ class FirebaseIslandRepositoryImpl implements IslandRepository {
 
   DocumentReference<Map<String, dynamic>> _userDoc(String userId) =>
       _firestore.collection('users').doc(userId);
+
+  @override
+  Future<List<IslandSummary>> getIslands() async {
+    final snapshot = await _firestore.collection('islands').get();
+    return snapshot.docs
+        .map((doc) => IslandSummary.fromFirestore(doc.id, doc.data()))
+        .toList();
+  }
 
   @override
   Future<void> addVisitedIsland({

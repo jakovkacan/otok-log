@@ -46,6 +46,27 @@ class IslandSummary extends Equatable {
 
   // ── Factories ────────────────────────────────────────────────────────────────
 
+  factory IslandSummary.fromFirestore(String id, Map<String, dynamic> data) {
+    final rawPop = data['population'];
+    final population = rawPop is num
+        ? rawPop.toInt()
+        : int.tryParse(rawPop?.toString() ?? '');
+
+    return IslandSummary(
+      id: id,
+      name: data['name'] as String? ?? id,
+      nameIt: data['nameIt'] as String?,
+      nameLa: data['nameLa'] as String?,
+      nameEn: data['nameEn'] as String?,
+      population: population,
+      wikidata: data['wikidata'] as String?,
+      wikipedia: data['wikipedia'] as String?,
+      place: data['place'] as String?,
+      imageUrl: data['imageUrl'] as String?,
+      description: data['description'] as String?,
+    );
+  }
+
   /// Build from a raw GeoJSON properties map.
   /// [id] is the feature id string resolved by the caller.
   factory IslandSummary.fromGeoJsonProperties({

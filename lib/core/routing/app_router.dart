@@ -9,6 +9,7 @@ import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
+import 'package:otoklog/features/explore/presentation/screens/explore_screen.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
@@ -73,7 +74,7 @@ GoRouter createRouter(AuthBloc authBloc) {
                 path: AppRoutePaths.explore,
                 name: 'explore',
                 builder: (BuildContext context, GoRouterState state) =>
-                    const ErrorScreen(),
+                    const ExploreScreen(),
               ),
             ],
           ),
