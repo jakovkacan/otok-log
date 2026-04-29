@@ -49,6 +49,31 @@ class _View extends StatefulWidget {
 }
 
 class _ViewState extends State<_View> {
+  late final SettingsRepository _settingsRepository;
+  late MapStyle _lastMapStyle;
+
+  @override
+  void initState() {
+    super.initState();
+    _settingsRepository = di.sl<SettingsRepository>();
+    _lastMapStyle = _settingsRepository.mapStyle;
+    _settingsRepository.addListener(_onSettingsChanged);
+  }
+
+  @override
+  void dispose() {
+    _settingsRepository.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    final currentStyle = _settingsRepository.mapStyle;
+    if (currentStyle == _lastMapStyle) return;
+    _lastMapStyle = currentStyle;
+    if (!mounted) return;
+    context.read<MapBloc>().add(UpdateMapStyle(getMapStyleUrl(currentStyle)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context)!;

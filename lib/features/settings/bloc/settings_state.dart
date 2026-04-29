@@ -12,14 +12,17 @@ final class SettingsInitial extends SettingsState {
 
 final class SettingsData extends SettingsState {
   final Locale locale;
+  final MapStyle mapStyle;
 
-  const SettingsData({required this.locale});
+  const SettingsData({required this.locale, required this.mapStyle});
 
-  SettingsData copyWith({Locale? locale}) =>
-      SettingsData(locale: locale ?? this.locale);
+  SettingsData copyWith({Locale? locale, MapStyle? mapStyle}) => SettingsData(
+    locale: locale ?? this.locale,
+    mapStyle: mapStyle ?? this.mapStyle,
+  );
 
   @override
-  List<Object?> get props => [locale];
+  List<Object?> get props => [locale, mapStyle];
 }
 
 final class SettingsFailure extends SettingsState {

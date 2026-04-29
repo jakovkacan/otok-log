@@ -292,6 +292,12 @@ abstract class AppLocalizations {
   /// **'English'**
   String get settingsLanguageEnglish;
 
+  /// No description provided for @settingsMapStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Map style'**
+  String get settingsMapStyle;
+
   /// No description provided for @settingsMapStyleNormal.
   ///
   /// In en, this message translates to:

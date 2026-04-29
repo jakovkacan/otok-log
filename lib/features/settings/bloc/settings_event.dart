@@ -16,3 +16,11 @@ final class SettingsLocaleChanged extends SettingsEvent {
   @override
   List<Object?> get props => [locale];
 }
+
+final class SettingsMapStyleChanged extends SettingsEvent {
+  final MapStyle mapStyle;
+  const SettingsMapStyleChanged(this.mapStyle);
+  @override
+  List<Object?> get props => [mapStyle];
+}
+

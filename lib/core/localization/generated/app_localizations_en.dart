@@ -113,6 +113,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageEnglish => 'English';
 
   @override
+  String get settingsMapStyle => 'Map style';
+
+  @override
   String get settingsMapStyleNormal => 'Normal';
 
   @override
