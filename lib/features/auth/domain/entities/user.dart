@@ -8,6 +8,8 @@ class User extends Equatable {
   final String email;
   final String? avatarUrl;
   final List<String>? followingUserIds;
+  final List<String> visitedIslandIds;
+  final List<String> wishlistedIslandIds;
   final DateTime createdAt;
   final UserRole role;
 
@@ -17,6 +19,8 @@ class User extends Equatable {
     required this.email,
     this.avatarUrl,
     this.followingUserIds,
+    this.visitedIslandIds = const [],
+    this.wishlistedIslandIds = const [],
     required this.createdAt,
     required this.role,
   });
@@ -44,6 +48,8 @@ class User extends Equatable {
       ),
       avatarUrl: data['avatarUrl'],
       followingUserIds: List<String>.from(data['followingUserIds'] ?? []),
+      visitedIslandIds: List<String>.from(data['visitedIslandIds'] ?? []),
+      wishlistedIslandIds: List<String>.from(data['wishlistedIslandIds'] ?? []),
       createdAt: DateTime.now(),
     );
   }
@@ -68,6 +74,8 @@ class User extends Equatable {
       'avatarUrl': null,
       'role': UserRole.user.name,
       'followingUserIds': [],
+      'visitedIslandIds': [],
+      'wishlistedIslandIds': [],
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -102,6 +110,8 @@ class User extends Equatable {
     UserRole? role,
     String? avatarUrl,
     List<String>? followingUserIds,
+    List<String>? visitedIslandIds,
+    List<String>? wishlistedIslandIds,
     DateTime? createdAt,
   }) {
     return User(
@@ -111,6 +121,8 @@ class User extends Equatable {
       role: role ?? this.role,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       followingUserIds: followingUserIds ?? this.followingUserIds,
+      visitedIslandIds: visitedIslandIds ?? this.visitedIslandIds,
+      wishlistedIslandIds: wishlistedIslandIds ?? this.wishlistedIslandIds,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -123,6 +135,8 @@ class User extends Equatable {
     role,
     avatarUrl,
     followingUserIds,
+    visitedIslandIds,
+    wishlistedIslandIds,
     createdAt,
   ];
 }

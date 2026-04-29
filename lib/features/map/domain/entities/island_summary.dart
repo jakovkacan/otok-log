@@ -17,6 +17,7 @@ class IslandSummary extends Equatable {
     this.wikipedia,
     this.place,
     this.isVisited = false,
+    this.isWishlisted = false,
     // Firestore-owned fields — null until cloud data is merged in
     this.imageUrl,
     this.description,
@@ -36,6 +37,7 @@ class IslandSummary extends Equatable {
 
   // ── State-owned (local) ──────────────────────────────────────────────────────
   final bool isVisited;
+  final bool isWishlisted;
 
   // ── Firestore-sourced (future) ───────────────────────────────────────────────
   final String? imageUrl;
@@ -50,6 +52,7 @@ class IslandSummary extends Equatable {
     required String id,
     required Map<String, dynamic> properties,
     bool isVisited = false,
+    bool isWishlisted = false,
   }) {
     int? population;
     final rawPop = properties['population'];
@@ -68,6 +71,7 @@ class IslandSummary extends Equatable {
       wikipedia: properties['wikipedia'] as String?,
       place: properties['place'] as String?,
       isVisited: isVisited,
+      isWishlisted: isWishlisted,
     );
   }
 
@@ -82,6 +86,7 @@ class IslandSummary extends Equatable {
     String? wikipedia,
     String? place,
     bool? isVisited,
+    bool? isWishlisted,
     String? imageUrl,
     String? description,
     DateTime? firestorePopulatedAt,
@@ -97,6 +102,7 @@ class IslandSummary extends Equatable {
       wikipedia: wikipedia ?? this.wikipedia,
       place: place ?? this.place,
       isVisited: isVisited ?? this.isVisited,
+      isWishlisted: isWishlisted ?? this.isWishlisted,
       imageUrl: imageUrl ?? this.imageUrl,
       description: description ?? this.description,
       firestorePopulatedAt: firestorePopulatedAt ?? this.firestorePopulatedAt,
@@ -115,6 +121,7 @@ class IslandSummary extends Equatable {
     wikipedia,
     place,
     isVisited,
+    isWishlisted,
     imageUrl,
     description,
     firestorePopulatedAt,

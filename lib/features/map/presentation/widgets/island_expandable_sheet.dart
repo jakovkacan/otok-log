@@ -31,9 +31,15 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
   late final SheetController _sheetController;
   bool _isDismissing = false;
 
+  // Local optimistic state — updated immediately on tap, confirmed by stream.
+  late bool _isVisited;
+  late bool _isWishlisted;
+
   @override
   void initState() {
     super.initState();
+    _isVisited = widget.island.isVisited;
+    _isWishlisted = widget.island.isWishlisted;
     _sheetController = SheetController();
     _sheetController.addListener(_onSheetUpdate, fireImmediately: false);
   }
@@ -128,10 +134,18 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
                 height: sheetHeight,
                 child: _SheetBody(
                   island: widget.island,
+                  isVisited: _isVisited,
+                  isWishlisted: _isWishlisted,
                   expandAnim: expandAnim,
                   onDismiss: _dismiss,
-                  onVisitedToggle: () =>
-                      widget.mapBloc.add(IslandVisitedToggled(widget.island.id)),
+                  onVisitedToggle: () {
+                    setState(() => _isVisited = !_isVisited);
+                    widget.mapBloc.add(IslandVisitedToggled(widget.island.id));
+                  },
+                  onWishlistToggle: () {
+                    setState(() => _isWishlisted = !_isWishlisted);
+                    widget.mapBloc.add(IslandWishlistToggled(widget.island.id));
+                  },
                   onExpand: () => _sheetController.animateTo(
                     const SheetOffset(1.0),
                     duration: const Duration(milliseconds: 400),
@@ -151,16 +165,22 @@ class _IslandExpandableSheetState extends State<IslandExpandableSheet> {
 class _SheetBody extends StatelessWidget {
   const _SheetBody({
     required this.island,
+    required this.isVisited,
+    required this.isWishlisted,
     required this.expandAnim,
     required this.onDismiss,
     required this.onVisitedToggle,
+    required this.onWishlistToggle,
     required this.onExpand,
   });
 
   final IslandSummary island;
+  final bool isVisited;
+  final bool isWishlisted;
   final Animation<double> expandAnim;
   final VoidCallback onDismiss;
   final VoidCallback onVisitedToggle;
+  final VoidCallback onWishlistToggle;
   final VoidCallback onExpand;
 
   @override
@@ -180,7 +200,13 @@ class _SheetBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _StatusRow(island: island, onVisitedToggle: onVisitedToggle),
+                _StatusRow(
+                  island: island,
+                  isVisited: isVisited,
+                  isWishlisted: isWishlisted,
+                  onVisitedToggle: onVisitedToggle,
+                  onWishlistToggle: onWishlistToggle,
+                ),
                 Expanded(
                   child: FadeTransition(
                     opacity: CurvedAnimation(
@@ -306,10 +332,19 @@ class _DragHandle extends StatelessWidget {
 // ── Status panel (always visible below the header) ───────────────────────────
 
 class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.island, required this.onVisitedToggle});
+  const _StatusRow({
+    required this.island,
+    required this.isVisited,
+    required this.isWishlisted,
+    required this.onVisitedToggle,
+    required this.onWishlistToggle,
+  });
 
   final IslandSummary island;
+  final bool isVisited;
+  final bool isWishlisted;
   final VoidCallback onVisitedToggle;
+  final VoidCallback onWishlistToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -368,21 +403,32 @@ class _StatusRow extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: onVisitedToggle,
                     icon: Icon(
-                      island.isVisited
+                      isVisited
                           ? Icons.check_circle_outline
                           : Icons.radio_button_unchecked,
                       size: 16,
                     ),
-                    label: Text(island.isVisited ? 'Visited' : 'Mark visited'),
+                    label: Text(isVisited ? 'Visited' : 'Mark visited'),
                     style: FilledButton.styleFrom(
                       visualDensity: VisualDensity.compact,
-                      backgroundColor: island.isVisited
+                      backgroundColor: isVisited
                           ? AppTheme.primary
                           : theme.colorScheme.surfaceContainerHighest,
-                      foregroundColor: island.isVisited
+                      foregroundColor: isVisited
                           ? theme.colorScheme.onPrimary
                           : muted,
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: onWishlistToggle,
+                    icon: Icon(
+                      isWishlisted ? Icons.bookmark : Icons.bookmark_border,
+                      size: 20,
+                      color: isWishlisted ? const Color(0xFFf59e0b) : muted,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: isWishlisted ? 'Remove from wishlist' : 'Add to wishlist',
                   ),
                 ],
               ),

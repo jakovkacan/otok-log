@@ -67,6 +67,29 @@ class MapControllerManager {
   static const String _outlineLayerId = 'islands-outline';
   static const String _tapTargetLayerId = 'islands-tap-target';
 
+  // --- Fill color expression ---
+  static const List<Object> _baseFillColorExpression = [
+    'case',
+    ['==', ['get', 'visited'], true],
+    '#003566', // visited: deep blue
+    ['==', ['get', 'wishlisted'], true],
+    '#f59e0b', // wishlisted: amber
+    '#000000', // neither: irrelevant (opacity = 0)
+  ];
+
+  // --- Fill opacity expression (zoom-interpolated; hidden unless visited/wishlisted) ---
+  static const List<Object> _baseFillOpacityExpression = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    4,
+    ['case', ['any', ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]], 0.15, 0.0],
+    9,
+    ['case', ['any', ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]], 0.35, 0.0],
+    13,
+    ['case', ['any', ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]], 0.50, 0.0],
+  ];
+
   // --- Island Layer State ---
 
   /// Whether the island source and layers have been added to the style.
@@ -87,6 +110,14 @@ class MapControllerManager {
 
   /// Cached camera bounds keyed by island feature id.
   final Map<String, CoordinateBounds> _islandBoundsById = {};
+
+  /// Parsed GeoJSON feature collection, kept in sync so property patches
+  /// (visited / wishlisted) can be applied and pushed back to the source.
+  Map<String, dynamic>? _cachedGeoJson;
+
+  /// Direct references into [_cachedGeoJson]'s properties maps, keyed by
+  /// feature id. Mutations here are reflected in [_cachedGeoJson] immediately.
+  final Map<String, Map<String, dynamic>> _featurePropsById = {};
 
   // --- Callbacks ---
 
@@ -143,10 +174,11 @@ class MapControllerManager {
     final feature = features.first?.queriedFeature.feature;
     if (feature == null) return;
 
+    final featureMap = Map<String, dynamic>.from(feature);
     final props = Map<String, dynamic>.from(
-      feature['properties'] as Map? ?? {},
+      featureMap['properties'] as Map? ?? {},
     );
-    final id = (feature['id'] ?? props['id'] ?? props['@id'])?.toString();
+    final id = _resolveFeatureId(featureMap, props);
     if (id == null || id.isEmpty) return;
 
     debugPrint('[Map] Tapped island id: $id');
@@ -186,62 +218,13 @@ class MapControllerManager {
       ),
     );
 
-    // --- Layer 1: Conditional fill (visited islands only) ---
+    // --- Layer 1: Conditional fill (visited = blue, wishlisted = amber) ---
     await controller.style.addLayer(
       FillLayer(
         id: _fillLayerId,
         sourceId: _sourceId,
-        // Unvisited islands have opacity 0 so the fill color is irrelevant, but
-        // the layer still needs a color expression to satisfy the style spec.
-        fillColorExpression: [
-          'case',
-          [
-            '==',
-            ['get', 'visited'],
-            true,
-          ],
-          '#003566', // visited: vibrant blue
-          '#000000', // unvisited: irrelevant (opacity = 0)
-        ],
-        // Zoom-interpolated opacity: ghostly at overview, solid when zoomed in.
-        fillOpacityExpression: [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          4,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            0.15,
-            0.0,
-          ],
-          9,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            0.35,
-            0.0,
-          ],
-          13,
-          [
-            'case',
-            [
-              '==',
-              ['get', 'visited'],
-              true,
-            ],
-            0.50,
-            0.0,
-          ],
-        ],
+        fillColorExpression: _baseFillColorExpression,
+        fillOpacityExpression: _baseFillOpacityExpression,
       ),
     );
 
@@ -327,54 +310,90 @@ class MapControllerManager {
     _islandLayersReady = true;
   }
 
-  /// Surgically updates the `visited` flag for a single island in the active
-  /// source without reloading or re-tiling the full GeoJSON.
-  ///
-  /// The fill and outline layer expressions re-evaluate automatically on the
-  /// next frame — no layer rebuild is needed.
-  ///
-  /// Throws if [_islandLayersReady] is false — always call [loadAndDrawIslands]
-  /// before invoking this.
+  /// Updates the `visited` flag for a single island by patching the in-memory
+  /// GeoJSON and pushing the updated source data to Mapbox.
   Future<void> markIslandVisited(String islandId, {bool visited = true}) async {
-    if (!_islandLayersReady) return;
-
-    await controller.style.updateGeoJSONSourceFeatures(
-      _sourceId,
-      islandId, // dataId — must match the feature's top-level `id` field
-      [
-        Feature(
-          id: islandId,
-          // geometry: null — omit to avoid re-tiling; only properties change.
-          geometry: null,
-          properties: {'visited': visited},
-        ),
-      ],
-    );
+    await _patchFeatureProperty(islandId, 'visited', visited);
   }
 
   Future<void> highlightIsland(String islandId) async {
-    await controller.style.setStyleLayerProperty(
-      'islands-fill',
-      'fill-color',
-      jsonEncode([
-        'case',
-        [
-          '==',
-          ['get', 'id'],
-          islandId,
-        ],
-        '#f97316', // highlight
-        '#3b82f6', // default
-      ]),
-    );
+    final isHighlighted = [
+      'any',
+      ['==', ['get', 'id'], islandId],
+      ['==', ['get', '@id'], islandId],
+    ];
+
+    await Future.wait([
+      controller.style.setStyleLayerProperty(
+        _fillLayerId,
+        'fill-color',
+        jsonEncode([
+          'case',
+          isHighlighted,
+          '#f97316', // highlighted: orange
+          ['==', ['get', 'visited'], true],
+          '#003566', // visited: blue
+          ['==', ['get', 'wishlisted'], true],
+          '#f59e0b', // wishlisted: amber
+          '#000000',
+        ]),
+      ),
+      // Also update opacity so unvisited/unwishlisted islands are visible when highlighted.
+      controller.style.setStyleLayerProperty(
+        _fillLayerId,
+        'fill-opacity',
+        jsonEncode([
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          4,
+          [
+            'case',
+            ['any', isHighlighted, ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]],
+            0.15,
+            0.0,
+          ],
+          9,
+          [
+            'case',
+            ['any', isHighlighted, ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]],
+            0.35,
+            0.0,
+          ],
+          13,
+          [
+            'case',
+            ['any', isHighlighted, ['==', ['get', 'visited'], true], ['==', ['get', 'wishlisted'], true]],
+            0.50,
+            0.0,
+          ],
+        ]),
+      ),
+    ]);
   }
 
   Future<void> clearHighlight() async {
-    await controller.style.setStyleLayerProperty(
-      'islands-fill',
-      'fill-color',
-      '#3b82f6',
-    );
+    await Future.wait([
+      controller.style.setStyleLayerProperty(
+        _fillLayerId,
+        'fill-color',
+        jsonEncode(_baseFillColorExpression),
+      ),
+      controller.style.setStyleLayerProperty(
+        _fillLayerId,
+        'fill-opacity',
+        jsonEncode(_baseFillOpacityExpression),
+      ),
+    ]);
+  }
+
+  /// Updates the `wishlisted` flag for a single island by patching the in-memory
+  /// GeoJSON and pushing the updated source data to Mapbox.
+  Future<void> patchIslandWishlisted({
+    required String islandId,
+    required bool wishlisted,
+  }) async {
+    await _patchFeatureProperty(islandId, 'wishlisted', wishlisted);
   }
 
   Future<void> replaceVisitedFromAsset(
@@ -460,6 +479,8 @@ class MapControllerManager {
     } catch (_) {}
 
     _islandLayersReady = false;
+    _cachedGeoJson = null;
+    _featurePropsById.clear();
   }
 
   // ---------------------------------------------------------------------------
@@ -483,13 +504,7 @@ class MapControllerManager {
     // Let the SDK compute the optimal zoom and center for these bounds.
     final cameraOptions = await controller.cameraForCoordinateBounds(
       bounds,
-      padding ??
-          MbxEdgeInsets(
-            top: 72,
-            left: 48,
-            bottom: 72,
-            right: 48,
-          ),
+      padding ?? MbxEdgeInsets(top: 72, left: 48, bottom: 72, right: 48),
       null, // bearing — preserve current
       null, // pitch  — preserve current
       null,
@@ -678,8 +693,11 @@ class MapControllerManager {
 
   void _cacheIslandCoordinates(String geoJsonString) {
     _islandBoundsById.clear();
+    _featurePropsById.clear();
 
     final decoded = jsonDecode(geoJsonString) as Map<String, dynamic>;
+    _cachedGeoJson = decoded;
+
     final features =
         (decoded['features'] as List?)?.cast<dynamic>() ?? const [];
 
@@ -690,20 +708,62 @@ class MapControllerManager {
 
       final geometry = feature['geometry'] as Map<String, dynamic>?;
       final bounds = coordinateBoundsFromGeoJsonGeometry(geometry);
-      if (bounds == null) continue;
+      if (bounds != null) _islandBoundsById[id] = bounds;
 
-      _islandBoundsById[id] = bounds;
+      // Store a direct reference to the mutable properties map so that
+      // _patchFeatureProperty can update it in O(1) without searching the list.
+      final props = feature['properties'];
+      if (props is Map<String, dynamic>) {
+        // Normalize to `properties.id` so style expressions and DB IDs align.
+        props['id'] = id;
+        _featurePropsById[id] = props;
+
+        final topLevelId = feature['id']?.toString();
+        if (topLevelId != null && topLevelId.isNotEmpty) {
+          _featurePropsById[topLevelId] = props;
+        }
+
+        final osmId = props['@id']?.toString();
+        if (osmId != null && osmId.isNotEmpty) {
+          _featurePropsById[osmId] = props;
+        }
+      }
     }
   }
 
-  String? _extractFeatureId(Map<String, dynamic> feature) {
-    final topLevelId = feature['id']?.toString();
-    if (topLevelId != null && topLevelId.isNotEmpty) return topLevelId;
+  /// Patches a single property on one island feature, then pushes the updated
+  /// GeoJSON string back to the Mapbox source so the layer expressions re-render.
+  Future<void> _patchFeatureProperty(
+    String islandId,
+    String key,
+    Object value,
+  ) async {
+    if (!_islandLayersReady || _cachedGeoJson == null) return;
+    final props = _featurePropsById[islandId];
+    if (props == null) return;
 
-    final props = feature['properties'] as Map<String, dynamic>?;
-    return (props?['id'] ?? props?['@id'])?.toString();
+    props[key] = value;
+
+    await controller.style.setStyleSourceProperty(
+      _sourceId,
+      'data',
+      jsonEncode(_cachedGeoJson),
+    );
   }
 
+  String? _extractFeatureId(Map<String, dynamic> feature) {
+    final props = feature['properties'] as Map<String, dynamic>?;
+    return _resolveFeatureId(feature, props);
+  }
+
+  String? _resolveFeatureId(
+    Map<String, dynamic> feature,
+    Map<String, dynamic>? props,
+  ) {
+    final id = (props?['id'] ?? props?['@id'] ?? feature['id'])?.toString();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
 
   PointAnnotationOptions _buildPointAnnotationOptions(PlaceAnnotation entry) {
     return PointAnnotationOptions(

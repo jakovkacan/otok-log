@@ -18,11 +18,8 @@ class MapScreen extends StatelessWidget {
 
   MapBloc _bootstrapMapBloc() {
     final bloc = di.sl<MapBloc>()..add(const MapLoadInitialized());
-
     final geoJson = di.sl<GeoJsonConfigService>().requireContent();
-    bloc.add(
-      IslandsGeoJsonLoaded(geoJson: geoJson, visitedIds: const <String>{}),
-    );
+    bloc.add(IslandsGeoJsonLoaded(geoJson: geoJson));
     return bloc;
   }
 
