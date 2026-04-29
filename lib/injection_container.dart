@@ -11,6 +11,7 @@ import 'package:otoklog/core/location/permission/location_permission_bloc.dart';
 import 'package:otoklog/core/routing/app_router.dart';
 import 'package:otoklog/core/services/connectivity_service.dart';
 import 'package:otoklog/core/services/geojson/geojson_config_service.dart';
+import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/services/geojson/geojson_repository.dart';
 import 'package:otoklog/core/services/location_service.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
@@ -69,6 +70,9 @@ Future<void> init() async {
   );
 
   sl.registerLazySingleton<GeoJsonRepository>(() => GeoJsonRepository(sl()));
+  sl.registerLazySingleton<GeoJsonIslandIndex>(
+    () => GeoJsonIslandIndex(sl<GeoJsonConfigService>()),
+  );
 
   sl.registerLazySingleton<IslandRepository>(
     () => FirebaseIslandRepositoryImpl(firestore: sl()),

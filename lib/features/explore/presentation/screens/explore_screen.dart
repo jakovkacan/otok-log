@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/theme/app_theme.dart';
+import 'package:otoklog/core/widgets/geojson_island_painter.dart';
 import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/injection_container.dart' as di;
@@ -24,6 +26,7 @@ class _ExploreView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final geoJsonIndex = di.sl<GeoJsonIslandIndex>();
     return Scaffold(
       backgroundColor: Colors.white,
       body: BlocBuilder<ExploreBloc, ExploreState>(
@@ -43,12 +46,19 @@ class _ExploreView extends StatelessWidget {
             child: CustomScrollView(
               slivers: [
                 _buildAppBar(context),
-                SliverToBoxAdapter(child: _FeaturedSection(islands: featured)),
+                SliverToBoxAdapter(
+                  child: _FeaturedSection(
+                    islands: featured,
+                    geoJsonIndex: geoJsonIndex,
+                  ),
+                ),
                 _AllIslandsHeader(count: isLoading ? null : allIslands.length),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (context, index) =>
-                        _IslandListTile(island: allIslands[index]),
+                    (context, index) => _IslandListTile(
+                      island: allIslands[index],
+                      geoJsonIndex: geoJsonIndex,
+                    ),
                     childCount: allIslands.length,
                   ),
                 ),
@@ -94,10 +104,29 @@ class _ExploreView extends StatelessWidget {
   );
 }
 
+List<String> _buildGeoJsonLookupKeys(IslandSummary island) {
+  final keys = <String>[];
+
+  keys.add(island.id);
+  if (island.wikidata != null) keys.add(island.wikidata!);
+  if (island.wikipedia != null) {
+    keys.add(island.wikipedia!);
+    final parts = island.wikipedia!.split(':');
+    if (parts.length > 1) keys.add(parts.sublist(1).join(':'));
+  }
+  if (island.name.isNotEmpty) keys.add(island.name);
+  if (island.nameEn != null) keys.add(island.nameEn!);
+  if (island.nameIt != null) keys.add(island.nameIt!);
+  if (island.nameLa != null) keys.add(island.nameLa!);
+
+  return keys;
+}
+
 class _FeaturedSection extends StatelessWidget {
-  const _FeaturedSection({required this.islands});
+  const _FeaturedSection({required this.islands, required this.geoJsonIndex});
 
   final List<IslandSummary> islands;
+  final GeoJsonIslandIndex geoJsonIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -122,8 +151,11 @@ class _FeaturedSection extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: islands.length,
-            itemBuilder: (context, index) =>
-                _FeaturedCard(island: islands[index], rank: index + 1),
+            itemBuilder: (context, index) => _FeaturedCard(
+              island: islands[index],
+              rank: index + 1,
+              geoJsonIndex: geoJsonIndex,
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -133,10 +165,15 @@ class _FeaturedSection extends StatelessWidget {
 }
 
 class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.island, required this.rank});
+  const _FeaturedCard({
+    required this.island,
+    required this.rank,
+    required this.geoJsonIndex,
+  });
 
   final IslandSummary island;
   final int rank;
+  final GeoJsonIslandIndex geoJsonIndex;
 
   static const _gradients = [
     [Color(0xFF001D3D), Color(0xFF003566)],
@@ -147,6 +184,7 @@ class _FeaturedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gradient = _gradients[rank % _gradients.length];
+    final lookupKeys = _buildGeoJsonLookupKeys(island);
 
     return Container(
       width: 152,
@@ -205,6 +243,20 @@ class _FeaturedCard extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 36),
+                child: CachedIslandOutlineWidget(
+                  islandId: island.id,
+                  index: geoJsonIndex,
+                  lookupKeys: lookupKeys,
+                  fillColor: Colors.white.withValues(alpha: 0.12),
+                  strokeColor: Colors.white.withValues(alpha: 0.7),
+                  strokeWidth: 1.1,
+                  padding: const EdgeInsets.all(8),
                 ),
               ),
             ),
@@ -313,23 +365,33 @@ class _AllIslandsHeader extends StatelessWidget {
 }
 
 class _IslandListTile extends StatelessWidget {
-  const _IslandListTile({required this.island});
+  const _IslandListTile({required this.island, required this.geoJsonIndex});
 
   final IslandSummary island;
+  final GeoJsonIslandIndex geoJsonIndex;
 
   @override
   Widget build(BuildContext context) {
+    final lookupKeys = _buildGeoJsonLookupKeys(island);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-      leading: CircleAvatar(
-        radius: 20,
-        backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
-        child: Text(
-          island.name.isNotEmpty ? island.name[0].toUpperCase() : '?',
-          style: const TextStyle(
-            color: AppTheme.primary,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
+      leading: SizedBox(
+        width: 40,
+        height: 40,
+        child: ClipOval(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppTheme.primary.withValues(alpha: 0.08),
+            ),
+            child: CachedIslandOutlineWidget(
+              islandId: island.id,
+              index: geoJsonIndex,
+              lookupKeys: lookupKeys,
+              fillColor: AppTheme.primary.withValues(alpha: 0.2),
+              strokeColor: AppTheme.primary,
+              strokeWidth: 1.0,
+              padding: const EdgeInsets.all(6),
+            ),
           ),
         ),
       ),
