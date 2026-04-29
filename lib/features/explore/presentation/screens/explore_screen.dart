@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/theme/app_theme.dart';
 import 'package:otoklog/core/widgets/geojson_island_painter.dart';
+import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/injection_container.dart' as di;
@@ -27,6 +28,14 @@ class _ExploreView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final geoJsonIndex = di.sl<GeoJsonIslandIndex>();
+    final authState = context.watch<AuthBloc>().state;
+    final visitedIds = authState is AuthAuthenticated
+        ? authState.user.visitedIslandIds.toSet()
+        : <String>{};
+    final wishlistedIds = authState is AuthAuthenticated
+        ? authState.user.wishlistedIslandIds.toSet()
+        : <String>{};
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: BlocBuilder<ExploreBloc, ExploreState>(
@@ -35,11 +44,33 @@ class _ExploreView extends StatelessWidget {
             return _ErrorBody(message: state.message);
           }
 
+          final exploreBloc = context.read<ExploreBloc>();
           final isLoading = state is! ExploreLoadSuccess;
+          final canToggle = authState is AuthAuthenticated && !isLoading;
           final featured = isLoading ? _skeletonIslands(6) : state.featured;
           final allIslands = isLoading
               ? _skeletonIslands(20)
               : state.allIslands;
+          final onToggleVisited = canToggle
+              ? (IslandSummary island, bool isVisited) {
+                  exploreBloc.add(
+                    ExploreVisitedToggled(
+                      islandId: island.id,
+                      isVisited: isVisited,
+                    ),
+                  );
+                }
+              : null;
+          final onToggleWishlisted = canToggle
+              ? (IslandSummary island, bool isWishlisted) {
+                  exploreBloc.add(
+                    ExploreWishlistedToggled(
+                      islandId: island.id,
+                      isWishlisted: isWishlisted,
+                    ),
+                  );
+                }
+              : null;
 
           return Skeletonizer(
             enabled: isLoading,
@@ -50,15 +81,28 @@ class _ExploreView extends StatelessWidget {
                   child: _FeaturedSection(
                     islands: featured,
                     geoJsonIndex: geoJsonIndex,
+                    visitedIds: visitedIds,
+                    wishlistedIds: wishlistedIds,
+                    showInactiveStatus: !isLoading,
+                    onToggleVisited: onToggleVisited,
+                    onToggleWishlisted: onToggleWishlisted,
                   ),
                 ),
                 _AllIslandsHeader(count: isLoading ? null : allIslands.length),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (context, index) => _IslandListTile(
-                      island: allIslands[index],
-                      geoJsonIndex: geoJsonIndex,
-                    ),
+                    (context, index) {
+                      final island = allIslands[index];
+                      return _IslandListTile(
+                        island: island,
+                        geoJsonIndex: geoJsonIndex,
+                        isVisited: visitedIds.contains(island.id),
+                        isWishlisted: wishlistedIds.contains(island.id),
+                        showInactiveStatus: !isLoading,
+                        onToggleVisited: onToggleVisited,
+                        onToggleWishlisted: onToggleWishlisted,
+                      );
+                    },
                     childCount: allIslands.length,
                   ),
                 ),
@@ -123,10 +167,24 @@ List<String> _buildGeoJsonLookupKeys(IslandSummary island) {
 }
 
 class _FeaturedSection extends StatelessWidget {
-  const _FeaturedSection({required this.islands, required this.geoJsonIndex});
+  const _FeaturedSection({
+    required this.islands,
+    required this.geoJsonIndex,
+    required this.visitedIds,
+    required this.wishlistedIds,
+    required this.showInactiveStatus,
+    required this.onToggleVisited,
+    required this.onToggleWishlisted,
+  });
 
   final List<IslandSummary> islands;
   final GeoJsonIslandIndex geoJsonIndex;
+  final Set<String> visitedIds;
+  final Set<String> wishlistedIds;
+  final bool showInactiveStatus;
+  final void Function(IslandSummary island, bool isVisited)? onToggleVisited;
+  final void Function(IslandSummary island, bool isWishlisted)?
+      onToggleWishlisted;
 
   @override
   Widget build(BuildContext context) {
@@ -151,11 +209,25 @@ class _FeaturedSection extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: islands.length,
-            itemBuilder: (context, index) => _FeaturedCard(
-              island: islands[index],
-              rank: index + 1,
-              geoJsonIndex: geoJsonIndex,
-            ),
+            itemBuilder: (context, index) {
+              final island = islands[index];
+              final isVisited = visitedIds.contains(island.id);
+              final isWishlisted = wishlistedIds.contains(island.id);
+              return _FeaturedCard(
+                island: island,
+                rank: index + 1,
+                geoJsonIndex: geoJsonIndex,
+                isVisited: isVisited,
+                isWishlisted: isWishlisted,
+                showInactiveStatus: showInactiveStatus,
+                onToggleVisited: onToggleVisited == null
+                    ? null
+                    : () => onToggleVisited!(island, isVisited),
+                onToggleWishlisted: onToggleWishlisted == null
+                    ? null
+                    : () => onToggleWishlisted!(island, isWishlisted),
+              );
+            },
           ),
         ),
         const SizedBox(height: 8),
@@ -169,11 +241,21 @@ class _FeaturedCard extends StatelessWidget {
     required this.island,
     required this.rank,
     required this.geoJsonIndex,
+    required this.isVisited,
+    required this.isWishlisted,
+    required this.showInactiveStatus,
+    required this.onToggleVisited,
+    required this.onToggleWishlisted,
   });
 
   final IslandSummary island;
   final int rank;
   final GeoJsonIslandIndex geoJsonIndex;
+  final bool isVisited;
+  final bool isWishlisted;
+  final bool showInactiveStatus;
+  final VoidCallback? onToggleVisited;
+  final VoidCallback? onToggleWishlisted;
 
   static const _gradients = [
     [Color(0xFF001D3D), Color(0xFF003566)],
@@ -185,6 +267,10 @@ class _FeaturedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final gradient = _gradients[rank % _gradients.length];
     final lookupKeys = _buildGeoJsonLookupKeys(island);
+    final statusColor = _statusColor(
+      isVisited: isVisited,
+      isWishlisted: isWishlisted,
+    );
 
     return Container(
       width: 152,
@@ -253,8 +339,10 @@ class _FeaturedCard extends StatelessWidget {
                   islandId: island.id,
                   index: geoJsonIndex,
                   lookupKeys: lookupKeys,
-                  fillColor: Colors.white.withValues(alpha: 0.12),
-                  strokeColor: Colors.white.withValues(alpha: 0.7),
+                  fillColor: (statusColor ?? Colors.white)
+                      .withValues(alpha: 0.12),
+                  strokeColor: (statusColor ?? Colors.white)
+                      .withValues(alpha: 0.7),
                   strokeWidth: 1.1,
                   padding: const EdgeInsets.all(8),
                 ),
@@ -281,16 +369,34 @@ class _FeaturedCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        island.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              island.name,
+                              style: TextStyle(
+                                color: statusColor ?? Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _StatusIcons(
+                            isVisited: isVisited,
+                            isWishlisted: isWishlisted,
+                            activeColor: statusColor ?? Colors.white,
+                            inactiveColor: Colors.white70,
+                            size: 16,
+                            showInactive: showInactiveStatus,
+                            onVisitedTap: onToggleVisited,
+                            onWishlistedTap: onToggleWishlisted,
+                          ),
+                        ],
                       ),
                       if (island.population != null) ...[
                         const SizedBox(height: 4),
@@ -365,14 +471,33 @@ class _AllIslandsHeader extends StatelessWidget {
 }
 
 class _IslandListTile extends StatelessWidget {
-  const _IslandListTile({required this.island, required this.geoJsonIndex});
+  const _IslandListTile({
+    required this.island,
+    required this.geoJsonIndex,
+    required this.isVisited,
+    required this.isWishlisted,
+    required this.showInactiveStatus,
+    required this.onToggleVisited,
+    required this.onToggleWishlisted,
+  });
 
   final IslandSummary island;
   final GeoJsonIslandIndex geoJsonIndex;
+  final bool isVisited;
+  final bool isWishlisted;
+  final bool showInactiveStatus;
+  final void Function(IslandSummary island, bool isVisited)? onToggleVisited;
+  final void Function(IslandSummary island, bool isWishlisted)?
+      onToggleWishlisted;
 
   @override
   Widget build(BuildContext context) {
     final lookupKeys = _buildGeoJsonLookupKeys(island);
+    final statusColor = _statusColor(
+      isVisited: isVisited,
+      isWishlisted: isWishlisted,
+    );
+
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
       leading: SizedBox(
@@ -381,27 +506,49 @@ class _IslandListTile extends StatelessWidget {
         child: ClipOval(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.08),
+              color: (statusColor ?? AppTheme.primary)
+                  .withValues(alpha: 0.08),
             ),
             child: CachedIslandOutlineWidget(
               islandId: island.id,
               index: geoJsonIndex,
               lookupKeys: lookupKeys,
-              fillColor: AppTheme.primary.withValues(alpha: 0.2),
-              strokeColor: AppTheme.primary,
+              fillColor: (statusColor ?? AppTheme.primary)
+                  .withValues(alpha: 0.2),
+              strokeColor: statusColor ?? AppTheme.primary,
               strokeWidth: 1.0,
               padding: const EdgeInsets.all(6),
             ),
           ),
         ),
       ),
-      title: Text(
-        island.name,
-        style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
-          color: AppTheme.primaryDark,
-        ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              island.name,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+                color: statusColor ?? AppTheme.primaryDark,
+              ),
+            ),
+          ),
+          _StatusIcons(
+            isVisited: isVisited,
+            isWishlisted: isWishlisted,
+            activeColor: statusColor ?? AppTheme.primary,
+            inactiveColor: Colors.grey[400] ?? Colors.grey,
+            size: 18,
+            showInactive: showInactiveStatus,
+            onVisitedTap: onToggleVisited == null
+                ? null
+                : () => onToggleVisited!(island, isVisited),
+            onWishlistedTap: onToggleWishlisted == null
+                ? null
+                : () => onToggleWishlisted!(island, isWishlisted),
+          ),
+        ],
       ),
       subtitle: _buildSubtitle(),
       dense: true,
@@ -458,3 +605,94 @@ class _ErrorBody extends StatelessWidget {
     );
   }
 }
+
+const _wishlistedColor = Color(0xFFf59e0b);
+
+Color? _statusColor({required bool isVisited, required bool isWishlisted}) {
+  if (isVisited) return AppTheme.primary;
+  if (isWishlisted) return _wishlistedColor;
+  return null;
+}
+
+class _StatusIcons extends StatelessWidget {
+  const _StatusIcons({
+    required this.isVisited,
+    required this.isWishlisted,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.size,
+    required this.showInactive,
+    required this.onVisitedTap,
+    required this.onWishlistedTap,
+  });
+
+  final bool isVisited;
+  final bool isWishlisted;
+  final Color activeColor;
+  final Color inactiveColor;
+  final double size;
+  final bool showInactive;
+  final VoidCallback? onVisitedTap;
+  final VoidCallback? onWishlistedTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final showVisited = showInactive || isVisited;
+    final showWishlisted = showInactive || isWishlisted;
+
+    if (!showVisited && !showWishlisted) return const SizedBox.shrink();
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showVisited)
+          _TappableIcon(
+            icon: isVisited
+                ? Icons.check_circle_outline
+                : Icons.radio_button_unchecked,
+            color: isVisited ? activeColor : inactiveColor,
+            size: size,
+            onTap: onVisitedTap,
+          ),
+        if (showVisited && showWishlisted) const SizedBox(width: 4),
+        if (showWishlisted)
+          _TappableIcon(
+            icon: isWishlisted ? Icons.bookmark : Icons.bookmark_border,
+            color: isWishlisted ? _wishlistedColor : inactiveColor,
+            size: size,
+            onTap: onWishlistedTap,
+          ),
+      ],
+    );
+  }
+}
+
+class _TappableIcon extends StatelessWidget {
+  const _TappableIcon({
+    required this.icon,
+    required this.color,
+    required this.size,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: size + 8,
+        height: size + 8,
+        child: Center(
+          child: Icon(icon, size: size, color: color),
+        ),
+      ),
+    );
+  }
+}
+

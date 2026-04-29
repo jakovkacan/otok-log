@@ -97,7 +97,10 @@ Future<void> init() async {
   );
 
   sl.registerFactory<ExploreBloc>(
-    () => ExploreBloc(islandRepository: sl()),
+    () => ExploreBloc(
+      authRepository: sl(),
+      islandRepository: sl(),
+    ),
   );
 
   //==================
