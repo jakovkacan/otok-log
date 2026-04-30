@@ -84,9 +84,14 @@ class _ExploreViewState extends State<_ExploreView> {
                     : (isSearching ? state.filteredIslands : state.allIslands);
                 final onToggleVisited = canToggle
                     ? (IslandSummary island, bool isVisited) {
+                        final id =
+                            geoJsonIndex.canonicalIdForKeys(
+                              _buildGeoJsonLookupKeys(island),
+                            ) ??
+                            island.id;
                         exploreBloc.add(
                           ExploreVisitedToggled(
-                            islandId: island.id,
+                            islandId: id,
                             isVisited: isVisited,
                           ),
                         );
@@ -94,9 +99,14 @@ class _ExploreViewState extends State<_ExploreView> {
                     : null;
                 final onToggleWishlisted = canToggle
                     ? (IslandSummary island, bool isWishlisted) {
+                        final id =
+                            geoJsonIndex.canonicalIdForKeys(
+                              _buildGeoJsonLookupKeys(island),
+                            ) ??
+                            island.id;
                         exploreBloc.add(
                           ExploreWishlistedToggled(
-                            islandId: island.id,
+                            islandId: id,
                             isWishlisted: isWishlisted,
                           ),
                         );
@@ -145,11 +155,16 @@ class _ExploreViewState extends State<_ExploreView> {
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
                               final island = displayedIslands[index];
+                              final canonicalId =
+                                  geoJsonIndex.canonicalIdForKeys(
+                                    _buildGeoJsonLookupKeys(island),
+                                  ) ??
+                                  island.id;
                               return _IslandListTile(
                                 island: island,
                                 geoJsonIndex: geoJsonIndex,
-                                isVisited: visitedIds.contains(island.id),
-                                isWishlisted: wishlistedIds.contains(island.id),
+                                isVisited: visitedIds.contains(canonicalId),
+                                isWishlisted: wishlistedIds.contains(canonicalId),
                                 showInactiveStatus: !isLoading,
                                 onToggleVisited: onToggleVisited,
                                 onToggleWishlisted: onToggleWishlisted,
@@ -249,8 +264,13 @@ class _FeaturedSection extends StatelessWidget {
             itemCount: islands.length,
             itemBuilder: (context, index) {
               final island = islands[index];
-              final isVisited = visitedIds.contains(island.id);
-              final isWishlisted = wishlistedIds.contains(island.id);
+              final canonicalId =
+                  geoJsonIndex.canonicalIdForKeys(
+                    _buildGeoJsonLookupKeys(island),
+                  ) ??
+                  island.id;
+              final isVisited = visitedIds.contains(canonicalId);
+              final isWishlisted = wishlistedIds.contains(canonicalId);
               return _FeaturedCard(
                 island: island,
                 rank: index + 1,
@@ -383,10 +403,8 @@ class _FeaturedCard extends StatelessWidget {
                     islandId: island.id,
                     index: geoJsonIndex,
                     lookupKeys: lookupKeys,
-                    fillColor: (statusColor ?? Colors.white)
-                        .withValues(alpha: 0.12),
-                    strokeColor: (statusColor ?? Colors.white)
-                        .withValues(alpha: 0.7),
+                    fillColor: Colors.white.withValues(alpha: 0.12),
+                    strokeColor: Colors.white.withValues(alpha: 0.7),
                     strokeWidth: 1.1,
                     padding: const EdgeInsets.all(8),
                   ),
@@ -419,8 +437,8 @@ class _FeaturedCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 island.name,
-                                style: TextStyle(
-                                  color: statusColor ?? Colors.white,
+                                style: const TextStyle(
+                                  color: Colors.white,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   height: 1.1,
@@ -555,16 +573,14 @@ class _IslandListTile extends StatelessWidget {
         child: ClipOval(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: (statusColor ?? AppTheme.primary)
-                  .withValues(alpha: 0.08),
+              color: AppTheme.primary.withValues(alpha: 0.08),
             ),
             child: CachedIslandOutlineWidget(
               islandId: island.id,
               index: geoJsonIndex,
               lookupKeys: lookupKeys,
-              fillColor: (statusColor ?? AppTheme.primary)
-                  .withValues(alpha: 0.2),
-              strokeColor: statusColor ?? AppTheme.primary,
+              fillColor: AppTheme.primary.withValues(alpha: 0.2),
+              strokeColor: AppTheme.primary,
               strokeWidth: 1.0,
               padding: const EdgeInsets.all(6),
             ),
@@ -576,10 +592,10 @@ class _IslandListTile extends StatelessWidget {
           Expanded(
             child: Text(
               island.name,
-              style: TextStyle(
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 15,
-                color: statusColor ?? AppTheme.primaryDark,
+                color: AppTheme.primaryDark,
               ),
             ),
           ),
