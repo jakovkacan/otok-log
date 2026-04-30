@@ -11,6 +11,9 @@ class ExploreBloc extends Bloc<ExploreEvent, ExploreState> {
   final AuthRepository _authRepository;
   final IslandRepository _islandRepository;
 
+  List<IslandSummary> _allIslands = [];
+  List<IslandSummary> _featured = [];
+
   ExploreBloc({
     required AuthRepository authRepository,
     required IslandRepository islandRepository,
@@ -20,6 +23,7 @@ class ExploreBloc extends Bloc<ExploreEvent, ExploreState> {
     on<ExploreLoadRequested>(_onExploreLoadRequested);
     on<ExploreVisitedToggled>(_onExploreVisitedToggled);
     on<ExploreWishlistedToggled>(_onExploreWishlistedToggled);
+    on<ExploreSearchQueryChanged>(_onSearchQueryChanged);
   }
 
   Future<void> _onExploreLoadRequested(
@@ -36,9 +40,13 @@ class ExploreBloc extends Bloc<ExploreEvent, ExploreState> {
       final allSorted = List<IslandSummary>.from(islands)
         ..sort((a, b) => a.name.compareTo(b.name));
 
+      _featured = featured.take(25).toList();
+      _allIslands = allSorted;
+
       emit(ExploreLoadSuccess(
-        featured: featured.take(25).toList(),
-        allIslands: allSorted,
+        featured: _featured,
+        allIslands: _allIslands,
+        filteredIslands: _allIslands,
       ));
     } catch (e) {
       emit(ExploreLoadFailure(message: e.toString()));
@@ -83,5 +91,27 @@ class ExploreBloc extends Bloc<ExploreEvent, ExploreState> {
         islandId: event.islandId,
       );
     }
+  }
+
+  void _onSearchQueryChanged(
+    ExploreSearchQueryChanged event,
+    Emitter<ExploreState> emit,
+  ) {
+    if (state is! ExploreLoadSuccess) return;
+    final q = event.query.toLowerCase().trim();
+    final filtered = q.isEmpty
+        ? _allIslands
+        : _allIslands.where((island) {
+            return island.name.toLowerCase().contains(q) ||
+                (island.nameEn?.toLowerCase().contains(q) ?? false) ||
+                (island.nameIt?.toLowerCase().contains(q) ?? false) ||
+                (island.nameLa?.toLowerCase().contains(q) ?? false);
+          }).toList();
+    emit(ExploreLoadSuccess(
+      featured: _featured,
+      allIslands: _allIslands,
+      filteredIslands: filtered,
+      query: event.query,
+    ));
   }
 }

@@ -37,3 +37,12 @@ final class ExploreWishlistedToggled extends ExploreEvent {
   List<Object?> get props => [islandId, isWishlisted];
 }
 
+final class ExploreSearchQueryChanged extends ExploreEvent {
+  const ExploreSearchQueryChanged({required this.query});
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+

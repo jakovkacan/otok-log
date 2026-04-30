@@ -22,13 +22,19 @@ final class ExploreLoadSuccess extends ExploreState {
   const ExploreLoadSuccess({
     required this.featured,
     required this.allIslands,
+    required this.filteredIslands,
+    this.query = '',
   });
 
   final List<IslandSummary> featured;
   final List<IslandSummary> allIslands;
+  final List<IslandSummary> filteredIslands;
+  final String query;
+
+  bool get isSearching => query.isNotEmpty;
 
   @override
-  List<Object?> get props => [featured, allIslands];
+  List<Object?> get props => [featured, allIslands, filteredIslands, query];
 }
 
 final class ExploreLoadFailure extends ExploreState {
