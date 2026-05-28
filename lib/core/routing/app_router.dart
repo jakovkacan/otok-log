@@ -16,6 +16,7 @@ import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
 import 'package:otoklog/features/map/presentation/widgets/island_expandable_sheet.dart';
+import 'package:otoklog/features/passport/presentation/screens/passport_screen.dart';
 import 'package:otoklog/features/settings/presentation/screens/settings_screen.dart';
 import 'package:otoklog/features/trips/domain/entities/trip.dart';
 import 'package:otoklog/features/trips/presentation/bloc/trips_bloc.dart';
@@ -194,7 +195,19 @@ GoRouter createRouter(AuthBloc authBloc) {
             ],
           ),
 
-          /// Branch 4: Friends
+          /// Branch 4: Passport
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.passport,
+                name: 'passport',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const PassportScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 5: Friends
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
@@ -202,30 +215,6 @@ GoRouter createRouter(AuthBloc authBloc) {
                 name: 'friends',
                 builder: (BuildContext context, GoRouterState state) =>
                     const ErrorScreen(),
-              ),
-            ],
-          ),
-
-          /// Branch 5: Passport
-          StatefulShellBranch(
-            routes: <RouteBase>[
-              GoRoute(
-                path: AppRoutePaths.passport,
-                name: 'passport',
-                builder: (BuildContext context, GoRouterState state) =>
-                    ErrorScreen(),
-              ),
-            ],
-          ),
-
-          /// Branch (6): Search
-          StatefulShellBranch(
-            routes: <RouteBase>[
-              GoRoute(
-                path: AppRoutePaths.search,
-                name: 'search',
-                pageBuilder: (BuildContext context, GoRouterState state) =>
-                    slideBottomTransitionBuilder(state, ErrorScreen()),
               ),
             ],
           ),
