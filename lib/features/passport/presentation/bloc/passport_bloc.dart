@@ -50,7 +50,12 @@ class PassportBloc extends Bloc<PassportEvent, PassportState> {
     Emitter<PassportState> emit,
   ) {
     final visited = _resolveVisitedIslands(event.user.visitedIslandIds);
-    emit(PassportLoadSuccess(user: event.user, visitedIslands: visited));
+    emit(PassportLoadSuccess(
+      user: event.user,
+      visitedIslands: visited,
+      totalIslandCount: _geoJsonIndex.totalIslandCount,
+      totalInhabitedCount: _geoJsonIndex.totalInhabitedCount,
+    ));
   }
 
   /// Resolves each canonical GeoJSON ID in [visitedIds] to an [IslandSummary]

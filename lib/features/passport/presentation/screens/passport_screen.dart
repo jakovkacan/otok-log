@@ -71,10 +71,7 @@ class _PassportViewState extends State<_PassportView> {
                       itemBuilder: (_, i) => pages[i],
                     ),
                   ),
-                  _PageDots(
-                    count: pages.length,
-                    current: _currentPage,
-                  ),
+                  _PageDots(count: pages.length, current: _currentPage),
                   const SizedBox(height: 12),
                 ],
               );
@@ -91,6 +88,9 @@ class _PassportViewState extends State<_PassportView> {
       _ProfilePage(
         user: state.user,
         visitedCount: state.visitedIslands.length,
+        visitedInhabitedCount: state.visitedInhabitedCount,
+        totalIslandCount: state.totalIslandCount,
+        totalInhabitedCount: state.totalInhabitedCount,
         pageNumber: 1,
       ),
     ];
@@ -100,8 +100,10 @@ class _PassportViewState extends State<_PassportView> {
     } else {
       var pageNum = 2;
       for (var i = 0; i < state.visitedIslands.length; i += 6) {
-        final chunk = state.visitedIslands
-            .sublist(i, min(i + 6, state.visitedIslands.length));
+        final chunk = state.visitedIslands.sublist(
+          i,
+          min(i + 6, state.visitedIslands.length),
+        );
         pages.add(_StampPage(islands: chunk, pageNumber: pageNum++));
       }
     }
@@ -113,10 +115,7 @@ class _PassportViewState extends State<_PassportView> {
 // ── Passport Page Shell ───────────────────────────────────────────────────────
 
 class _PassportPage extends StatelessWidget {
-  const _PassportPage({
-    required this.child,
-    required this.pageNumber,
-  });
+  const _PassportPage({required this.child, required this.pageNumber});
 
   final Widget child;
   final int pageNumber;
@@ -151,8 +150,9 @@ class _PassportPage extends StatelessWidget {
                     AppTheme.primaryDark.withValues(alpha: 0.18),
                   ],
                 ),
-                borderRadius:
-                    const BorderRadius.horizontal(left: Radius.circular(10)),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(10),
+                ),
               ),
             ),
             // Page content
@@ -192,12 +192,25 @@ class _ProfilePage extends StatelessWidget {
   const _ProfilePage({
     required this.user,
     required this.visitedCount,
+    required this.visitedInhabitedCount,
+    required this.totalIslandCount,
+    required this.totalInhabitedCount,
     required this.pageNumber,
   });
 
   final dynamic user;
   final int visitedCount;
+  final int visitedInhabitedCount;
+  final int totalIslandCount;
+  final int totalInhabitedCount;
   final int pageNumber;
+
+  // Placeholder data — replace once user model has personal fields
+  static const _surname = 'KAčAN';
+  static const _givenName = 'JAKOV';
+  static const _nationality = 'CROATIA';
+  static const _sex = 'M';
+  static const _favouriteIsland = 'HVAR';
 
   @override
   Widget build(BuildContext context) {
@@ -212,14 +225,14 @@ class _ProfilePage extends StatelessWidget {
     return _PassportPage(
       pageNumber: pageNumber,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header label
+          // ── Passport title ───────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 24,
+                width: 20,
                 height: 1,
                 color: AppTheme.primary.withValues(alpha: 0.4),
               ),
@@ -235,130 +248,159 @@ class _ProfilePage extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                width: 24,
+                width: 20,
                 height: 1,
                 color: AppTheme.primary.withValues(alpha: 0.4),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'REPUBLIKA HRVATSKA',
-            style: TextStyle(
-              fontSize: 8,
-              letterSpacing: 2.5,
-              color: AppTheme.primary.withValues(alpha: 0.45),
-              fontWeight: FontWeight.w600,
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              'REPUBLIKA HRVATSKA',
+              style: TextStyle(
+                fontSize: 8,
+                letterSpacing: 2.5,
+                color: AppTheme.primary.withValues(alpha: 0.45),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
 
-          // Avatar
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppTheme.primary.withValues(alpha: 0.3),
-                width: 2.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primary.withValues(alpha: 0.12),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
+          // ── Photo + personal data ────────────────────────────────
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Passport-style portrait photo
+              Container(
+                width: 76,
+                height: 98,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: AppTheme.primary.withValues(alpha: 0.3),
+                    width: 1.5,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(1, 2),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: CircleAvatar(
-              radius: 40,
-              backgroundColor: AppTheme.primary.withValues(alpha: 0.08),
-              backgroundImage: (user.avatarUrl as String?) != null
-                  ? NetworkImage(user.avatarUrl as String)
-                  : null,
-              child: (user.avatarUrl as String?) == null
-                  ? Text(
-                      initials,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primary,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: (user.avatarUrl as String?) != null
+                      ? Image.network(
+                          user.avatarUrl as String,
+                          fit: BoxFit.cover,
+                        )
+                      : ColoredBox(
+                          color: AppTheme.primary.withValues(alpha: 0.07),
+                          child: Center(
+                            child: Text(
+                              initials,
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 14),
+
+              // Personal data fields
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    // Row 1: name | surname
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _PassportField(
+                              label: 'NAME',
+                              value: _givenName,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: _PassportField(
+                              label: 'SURNAME',
+                              value: _surname,
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                  : null,
-            ),
+                    ),
+                    // Row 2: sex | nationality
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _PassportField(
+                              label: 'SEX',
+                              value: _sex,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: _PassportField(
+                              label: 'NATIONALITY',
+                              value: _nationality,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Row 3: favourite island
+                    _PassportField(
+                      label: 'FAVOURITE ISLAND',
+                      value: _favouriteIsland,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
 
-          // Display name
-          Text(
-            (user.displayName as String?) ?? '',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.primaryDark,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            user.email as String,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[500],
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Divider
+          // ── Divider ──────────────────────────────────────────────
           Divider(color: AppTheme.primary.withValues(alpha: 0.15), height: 1),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Visited count badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppTheme.primary.withValues(alpha: 0.12),
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '$visitedCount',
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.primaryDark,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  visitedCount == 1 ? 'ISLAND VISITED' : 'ISLANDS VISITED',
-                  style: TextStyle(
-                    fontSize: 9,
-                    letterSpacing: 2,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.primary.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
-            ),
+          // ── Progress bars ────────────────────────────────────────
+          _IslandProgressBar(
+            label: 'INHABITED ISLANDS',
+            visited: visitedInhabitedCount,
+            total: totalInhabitedCount,
           ),
+          const SizedBox(height: 14),
+          _IslandProgressBar(
+            label: 'ALL ISLANDS',
+            visited: visitedCount,
+            total: totalIslandCount,
+          ),
+
           const Spacer(),
 
-          // Member since
+          // ── Member since ─────────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.calendar_today_outlined,
-                  size: 11,
-                  color: Colors.grey[400]),
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 11,
+                color: Colors.grey[400],
+              ),
               const SizedBox(width: 5),
               Text(
                 'Member since $memberSince',
@@ -372,6 +414,130 @@ class _ProfilePage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Passport field (label + value pair) ──────────────────────────────────────
+
+class _PassportField extends StatelessWidget {
+  const _PassportField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 7,
+              letterSpacing: 1.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.primary.withValues(alpha: 0.45),
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.primaryDark,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Animated island progress bar ─────────────────────────────────────────────
+
+class _IslandProgressBar extends StatelessWidget {
+  const _IslandProgressBar({
+    required this.label,
+    required this.visited,
+    required this.total,
+  });
+
+  final String label;
+  final int visited;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = total > 0 ? (visited / total).clamp(0.0, 1.0) : 0.0;
+    final pct = (ratio * 100).round();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 8,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primary.withValues(alpha: 0.6),
+              ),
+            ),
+            Text(
+              '$visited / $total',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.primary.withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: ratio),
+                  duration: const Duration(milliseconds: 1000),
+                  curve: Curves.easeOut,
+                  builder: (context2, value, child2) => LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
+                    valueColor: AlwaysStoppedAnimation(
+                      AppTheme.primary.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 30,
+              child: Text(
+                '$pct%',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.primary.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -390,9 +556,12 @@ class _StampPage extends StatelessWidget {
   // of the available area.  Each stamp is then nudged randomly from its anchor
   // so the result looks hand-stamped rather than aligned.
   static const _anchors = [
-    (0.18, 0.14), (0.62, 0.10),
-    (0.10, 0.47), (0.58, 0.43),
-    (0.20, 0.78), (0.60, 0.74),
+    (0.18, 0.14),
+    (0.62, 0.10),
+    (0.10, 0.47),
+    (0.58, 0.43),
+    (0.20, 0.78),
+    (0.60, 0.74),
   ];
 
   @override
@@ -411,15 +580,16 @@ class _StampPage extends StatelessWidget {
               final hash = island.id.hashCode.abs();
 
               final rotation = _prng(hash, i * 4 + 0, -16.0, 16.0);
-              final opacity  = _prng(hash, i * 4 + 1,  0.60,  1.0);
-              final nudgeX   = _prng(hash, i * 4 + 2, -0.08, 0.08);
-              final nudgeY   = _prng(hash, i * 4 + 3, -0.06, 0.06);
+              final opacity = _prng(hash, i * 4 + 1, 0.60, 1.0);
+              final nudgeX = _prng(hash, i * 4 + 2, -0.08, 0.08);
+              final nudgeY = _prng(hash, i * 4 + 3, -0.06, 0.06);
 
               final anchor = _anchors[i % _anchors.length];
-              final left = ((anchor.$1 + nudgeX) * w)
-                  .clamp(0.0, w - _stampSize);
-              final top  = ((anchor.$2 + nudgeY) * h)
-                  .clamp(0.0, h - _stampSize);
+              final left = ((anchor.$1 + nudgeX) * w).clamp(
+                0.0,
+                w - _stampSize,
+              );
+              final top = ((anchor.$2 + nudgeY) * h).clamp(0.0, h - _stampSize);
 
               return Positioned(
                 left: left,
@@ -459,9 +629,7 @@ class _EmptyStampsPage extends StatelessWidget {
           // Faded empty stamp placeholder
           SizedBox.square(
             dimension: 110,
-            child: CustomPaint(
-              painter: _EmptyStampPainter(),
-            ),
+            child: CustomPaint(painter: _EmptyStampPainter()),
           ),
           const SizedBox(height: 20),
           Text(

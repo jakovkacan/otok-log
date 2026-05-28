@@ -22,13 +22,21 @@ final class PassportLoadSuccess extends PassportState {
   const PassportLoadSuccess({
     required this.user,
     required this.visitedIslands,
+    required this.totalIslandCount,
+    required this.totalInhabitedCount,
   });
 
   final User user;
   final List<IslandSummary> visitedIslands;
+  final int totalIslandCount;
+  final int totalInhabitedCount;
+
+  int get visitedInhabitedCount =>
+      visitedIslands.where((i) => (i.population ?? 0) > 0).length;
 
   @override
-  List<Object?> get props => [user, visitedIslands];
+  List<Object?> get props =>
+      [user, visitedIslands, totalIslandCount, totalInhabitedCount];
 }
 
 final class PassportLoadFailure extends PassportState {
