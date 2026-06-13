@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/routing/page_transitions.dart';
 import 'package:otoklog/core/shell/main_app_shell.dart';
@@ -15,7 +16,12 @@ import 'package:otoklog/features/map/domain/entities/island_summary.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/map/presentation/screens/map_screen.dart';
 import 'package:otoklog/features/map/presentation/widgets/island_expandable_sheet.dart';
+import 'package:otoklog/features/passport/presentation/screens/passport_screen.dart';
 import 'package:otoklog/features/settings/presentation/screens/settings_screen.dart';
+import 'package:otoklog/features/trips/domain/entities/trip.dart';
+import 'package:otoklog/features/trips/presentation/bloc/trips_bloc.dart';
+import 'package:otoklog/features/trips/presentation/screens/trip_detail_screen.dart';
+import 'package:otoklog/features/trips/presentation/screens/trips_screen.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -34,6 +40,7 @@ class AppRoutePaths {
   static const String explore = '/explore';
   static const String exploreIslandPreview = '$explore/island-preview';
   static const String trips = '/trips';
+  static const String tripDetail = '$trips/detail';
   static const String friends = '/friends';
   static const String passport = '/passport';
   static const String search = '/passport';
@@ -64,7 +71,29 @@ GoRouter createRouter(AuthBloc authBloc) {
                 path: AppRoutePaths.trips,
                 name: 'trips',
                 builder: (BuildContext context, GoRouterState state) =>
-                    const ErrorScreen(),
+                    const TripsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'detail',
+                    parentNavigatorKey: navigatorKey,
+                    pageBuilder: (BuildContext context, GoRouterState state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      final trip = extra?['trip'] as Trip?;
+                      final tripsBloc = extra?['tripsBloc'] as TripsBloc?;
+
+                      if (trip == null || tripsBloc == null) {
+                        return const MaterialPage(child: SizedBox.shrink());
+                      }
+
+                      return MaterialPage(
+                        child: BlocProvider.value(
+                          value: tripsBloc,
+                          child: TripDetailScreen(initialTrip: trip),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -166,7 +195,19 @@ GoRouter createRouter(AuthBloc authBloc) {
             ],
           ),
 
-          /// Branch 4: Friends
+          /// Branch 4: Passport
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoutePaths.passport,
+                name: 'passport',
+                builder: (BuildContext context, GoRouterState state) =>
+                    const PassportScreen(),
+              ),
+            ],
+          ),
+
+          /// Branch 5: Friends
           StatefulShellBranch(
             routes: <RouteBase>[
               GoRoute(
@@ -174,30 +215,6 @@ GoRouter createRouter(AuthBloc authBloc) {
                 name: 'friends',
                 builder: (BuildContext context, GoRouterState state) =>
                     const ErrorScreen(),
-              ),
-            ],
-          ),
-
-          /// Branch 5: Passport
-          StatefulShellBranch(
-            routes: <RouteBase>[
-              GoRoute(
-                path: AppRoutePaths.passport,
-                name: 'passport',
-                builder: (BuildContext context, GoRouterState state) =>
-                    ErrorScreen(),
-              ),
-            ],
-          ),
-
-          /// Branch (6): Search
-          StatefulShellBranch(
-            routes: <RouteBase>[
-              GoRoute(
-                path: AppRoutePaths.search,
-                name: 'search',
-                pageBuilder: (BuildContext context, GoRouterState state) =>
-                    slideBottomTransitionBuilder(state, ErrorScreen()),
               ),
             ],
           ),

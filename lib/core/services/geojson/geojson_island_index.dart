@@ -134,6 +134,27 @@ class GeoJsonIslandIndex {
     }
   }
 
+  /// Total number of island features in the GeoJSON dataset.
+  int get totalIslandCount {
+    _ensureIndexed();
+    final features = _featureCollection?['features'];
+    return features is List ? features.length : 0;
+  }
+
+  /// Number of islands that have a recorded population > 0 (inhabited).
+  int get totalInhabitedCount {
+    _ensureIndexed();
+    final features = _featureCollection?['features'];
+    if (features is! List) return 0;
+    return features.where((f) {
+      if (f is! Map<String, dynamic>) return false;
+      final props = f['properties'] as Map<String, dynamic>? ?? {};
+      final rawPop = props['population'];
+      if (rawPop == null) return false;
+      return (int.tryParse(rawPop.toString()) ?? 0) > 0;
+    }).length;
+  }
+
   String? _resolveFeatureId(
     Map<String, dynamic> feature,
     Map<String, dynamic>? props,

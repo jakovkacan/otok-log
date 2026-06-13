@@ -23,6 +23,10 @@ import 'package:otoklog/features/map/domain/repositories/island_repository.dart'
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
+import 'package:otoklog/features/trips/data/repositories/firebase_trip_repository_impl.dart';
+import 'package:otoklog/features/trips/domain/repositories/trip_repository.dart';
+import 'package:otoklog/features/passport/presentation/bloc/passport_bloc.dart';
+import 'package:otoklog/features/trips/presentation/bloc/trips_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final sl = GetIt.instance;
@@ -78,6 +82,10 @@ Future<void> init() async {
     () => FirebaseIslandRepositoryImpl(firestore: sl()),
   );
 
+  sl.registerLazySingleton<TripRepository>(
+    () => FirebaseTripRepositoryImpl(firestore: sl()),
+  );
+
   //==================
   // Features // BLoCs
   //==================
@@ -100,6 +108,20 @@ Future<void> init() async {
     () => ExploreBloc(
       authRepository: sl(),
       islandRepository: sl(),
+    ),
+  );
+
+  sl.registerFactory<TripsBloc>(
+    () => TripsBloc(
+      authRepository: sl(),
+      tripRepository: sl(),
+    ),
+  );
+
+  sl.registerFactory<PassportBloc>(
+    () => PassportBloc(
+      authRepository: sl(),
+      geoJsonIndex: sl(),
     ),
   );
 
