@@ -27,6 +27,28 @@ class GeoJsonIslandIndex {
     };
   }
 
+  /// Returns the canonical OSM feature ID (e.g. "relation/2853086") for the
+  /// first key that resolves to a known feature. Returns null if none match.
+  ///
+  /// This is the same ID format stored in the user's visitedIslandIds /
+  /// wishlistedIslandIds arrays in Firestore, so always prefer this over a
+  /// Firestore document ID when checking or writing visit/wishlist status.
+  String? canonicalIdForKeys(Iterable<String> keys) {
+    _ensureIndexed();
+    for (final key in keys) {
+      final trimmed = key.trim();
+      if (trimmed.isEmpty) continue;
+      final feature = _featureById[trimmed];
+      if (feature != null) {
+        return _resolveFeatureId(
+          feature,
+          feature['properties'] as Map<String, dynamic>?,
+        );
+      }
+    }
+    return null;
+  }
+
   /// Returns a FeatureCollection containing the first matching island feature
   /// for any of the provided keys. Returns null if none match.
   Map<String, dynamic>? featureCollectionForKeys(Iterable<String> keys) {

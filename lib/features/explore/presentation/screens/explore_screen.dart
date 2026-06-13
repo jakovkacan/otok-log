@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:otoklog/core/routing/app_router.dart';
@@ -24,8 +25,21 @@ class ExploreScreen extends StatelessWidget {
   }
 }
 
-class _ExploreView extends StatelessWidget {
+class _ExploreView extends StatefulWidget {
   const _ExploreView();
+
+  @override
+  State<_ExploreView> createState() => _ExploreViewState();
+}
+
+class _ExploreViewState extends State<_ExploreView> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,118 +51,139 @@ class _ExploreView extends StatelessWidget {
     final wishlistedIds = authState is AuthAuthenticated
         ? authState.user.wishlistedIslandIds.toSet()
         : <String>{};
+    final exploreBloc = context.read<ExploreBloc>();
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: BlocBuilder<ExploreBloc, ExploreState>(
-        builder: (context, state) {
-          if (state is ExploreLoadFailure) {
-            return _ErrorBody(message: state.message);
-          }
-
-          final exploreBloc = context.read<ExploreBloc>();
-          final isLoading = state is! ExploreLoadSuccess;
-          final canToggle = authState is AuthAuthenticated && !isLoading;
-          final featured = isLoading ? _skeletonIslands(6) : state.featured;
-          final allIslands = isLoading
-              ? _skeletonIslands(20)
-              : state.allIslands;
-          final onToggleVisited = canToggle
-              ? (IslandSummary island, bool isVisited) {
-                  exploreBloc.add(
-                    ExploreVisitedToggled(
-                      islandId: island.id,
-                      isVisited: isVisited,
-                    ),
-                  );
-                }
-              : null;
-          final onToggleWishlisted = canToggle
-              ? (IslandSummary island, bool isWishlisted) {
-                  exploreBloc.add(
-                    ExploreWishlistedToggled(
-                      islandId: island.id,
-                      isWishlisted: isWishlisted,
-                    ),
-                  );
-                }
-              : null;
-          final onIslandTap = isLoading
-              ? null
-              : (IslandSummary island) {
-                  context.push(
-                    AppRoutePaths.exploreIslandPreview,
-                    extra: {
-                      'island': island,
-                      'exploreBloc': exploreBloc,
-                    },
-                  );
-                };
-
-          return Skeletonizer(
-            enabled: isLoading,
-            child: CustomScrollView(
-              slivers: [
-                _buildAppBar(context),
-                SliverToBoxAdapter(
-                  child: _FeaturedSection(
-                    islands: featured,
-                    geoJsonIndex: geoJsonIndex,
-                    visitedIds: visitedIds,
-                    wishlistedIds: wishlistedIds,
-                    showInactiveStatus: !isLoading,
-                    onToggleVisited: onToggleVisited,
-                    onToggleWishlisted: onToggleWishlisted,
-                    onIslandTap: onIslandTap,
-                  ),
-                ),
-                _AllIslandsHeader(count: isLoading ? null : allIslands.length),
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final island = allIslands[index];
-                      return _IslandListTile(
-                        island: island,
-                        geoJsonIndex: geoJsonIndex,
-                        isVisited: visitedIds.contains(island.id),
-                        isWishlisted: wishlistedIds.contains(island.id),
-                        showInactiveStatus: !isLoading,
-                        onToggleVisited: onToggleVisited,
-                        onToggleWishlisted: onToggleWishlisted,
-                        onTap:
-                            onIslandTap == null ? null : () => onIslandTap(island),
-                      );
-                    },
-                    childCount: allIslands.length,
-                  ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  SliverAppBar _buildAppBar(BuildContext context) {
-    return SliverAppBar(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      pinned: true,
-      expandedHeight: 96,
-      flexibleSpace: FlexibleSpaceBar(
-        titlePadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        title: Text(
-          'Discover',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: AppTheme.primaryDark,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+    return FScaffold(
+      childPad: false,
+      header: FHeader(title: const Text('Discover')),
+      child: Column(
+        children: [
+          _SearchBar(
+            controller: _searchController,
+            onChanged: (q) =>
+                exploreBloc.add(ExploreSearchQueryChanged(query: q)),
+            onClear: () {
+              _searchController.clear();
+              exploreBloc.add(const ExploreSearchQueryChanged(query: ''));
+            },
           ),
-        ),
-        background: const ColoredBox(color: Colors.white),
+          Expanded(
+            child: BlocBuilder<ExploreBloc, ExploreState>(
+              builder: (context, state) {
+                if (state is ExploreLoadFailure) {
+                  return _ErrorBody(message: state.message);
+                }
+
+                final isLoading = state is! ExploreLoadSuccess;
+                final isSearching = !isLoading && state.isSearching;
+                final canToggle = authState is AuthAuthenticated && !isLoading;
+                final featured =
+                    isLoading ? _skeletonIslands(6) : state.featured;
+                final displayedIslands = isLoading
+                    ? _skeletonIslands(20)
+                    : (isSearching ? state.filteredIslands : state.allIslands);
+                final onToggleVisited = canToggle
+                    ? (IslandSummary island, bool isVisited) {
+                        final id =
+                            geoJsonIndex.canonicalIdForKeys(
+                              _buildGeoJsonLookupKeys(island),
+                            ) ??
+                            island.id;
+                        exploreBloc.add(
+                          ExploreVisitedToggled(
+                            islandId: id,
+                            isVisited: isVisited,
+                          ),
+                        );
+                      }
+                    : null;
+                final onToggleWishlisted = canToggle
+                    ? (IslandSummary island, bool isWishlisted) {
+                        final id =
+                            geoJsonIndex.canonicalIdForKeys(
+                              _buildGeoJsonLookupKeys(island),
+                            ) ??
+                            island.id;
+                        exploreBloc.add(
+                          ExploreWishlistedToggled(
+                            islandId: id,
+                            isWishlisted: isWishlisted,
+                          ),
+                        );
+                      }
+                    : null;
+                final onIslandTap = isLoading
+                    ? null
+                    : (IslandSummary island) {
+                        context.push(
+                          AppRoutePaths.exploreIslandPreview,
+                          extra: {
+                            'island': island,
+                            'exploreBloc': exploreBloc,
+                          },
+                        );
+                      };
+
+                return Skeletonizer(
+                  enabled: isLoading,
+                  child: CustomScrollView(
+                    slivers: [
+                      if (!isSearching)
+                        SliverToBoxAdapter(
+                          child: _FeaturedSection(
+                            islands: featured,
+                            geoJsonIndex: geoJsonIndex,
+                            visitedIds: visitedIds,
+                            wishlistedIds: wishlistedIds,
+                            showInactiveStatus: !isLoading,
+                            onToggleVisited: onToggleVisited,
+                            onToggleWishlisted: onToggleWishlisted,
+                            onIslandTap: onIslandTap,
+                          ),
+                        ),
+                      _AllIslandsHeader(
+                        count: isLoading ? null : displayedIslands.length,
+                        isSearching: isSearching,
+                      ),
+                      if (isSearching && displayedIslands.isEmpty)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _EmptySearchResult(),
+                        )
+                      else
+                        SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final island = displayedIslands[index];
+                              final canonicalId =
+                                  geoJsonIndex.canonicalIdForKeys(
+                                    _buildGeoJsonLookupKeys(island),
+                                  ) ??
+                                  island.id;
+                              return _IslandListTile(
+                                island: island,
+                                geoJsonIndex: geoJsonIndex,
+                                isVisited: visitedIds.contains(canonicalId),
+                                isWishlisted: wishlistedIds.contains(canonicalId),
+                                showInactiveStatus: !isLoading,
+                                onToggleVisited: onToggleVisited,
+                                onToggleWishlisted: onToggleWishlisted,
+                                onTap: onIslandTap == null
+                                    ? null
+                                    : () => onIslandTap(island),
+                              );
+                            },
+                            childCount: displayedIslands.length,
+                          ),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -229,8 +264,13 @@ class _FeaturedSection extends StatelessWidget {
             itemCount: islands.length,
             itemBuilder: (context, index) {
               final island = islands[index];
-              final isVisited = visitedIds.contains(island.id);
-              final isWishlisted = wishlistedIds.contains(island.id);
+              final canonicalId =
+                  geoJsonIndex.canonicalIdForKeys(
+                    _buildGeoJsonLookupKeys(island),
+                  ) ??
+                  island.id;
+              final isVisited = visitedIds.contains(canonicalId);
+              final isWishlisted = wishlistedIds.contains(canonicalId);
               return _FeaturedCard(
                 island: island,
                 rank: index + 1,
@@ -363,10 +403,8 @@ class _FeaturedCard extends StatelessWidget {
                     islandId: island.id,
                     index: geoJsonIndex,
                     lookupKeys: lookupKeys,
-                    fillColor: (statusColor ?? Colors.white)
-                        .withValues(alpha: 0.12),
-                    strokeColor: (statusColor ?? Colors.white)
-                        .withValues(alpha: 0.7),
+                    fillColor: Colors.white.withValues(alpha: 0.12),
+                    strokeColor: Colors.white.withValues(alpha: 0.7),
                     strokeWidth: 1.1,
                     padding: const EdgeInsets.all(8),
                   ),
@@ -399,8 +437,8 @@ class _FeaturedCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 island.name,
-                                style: TextStyle(
-                                  color: statusColor ?? Colors.white,
+                                style: const TextStyle(
+                                  color: Colors.white,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   height: 1.1,
@@ -452,9 +490,10 @@ class _FeaturedCard extends StatelessWidget {
 }
 
 class _AllIslandsHeader extends StatelessWidget {
-  const _AllIslandsHeader({required this.count});
+  const _AllIslandsHeader({required this.count, this.isSearching = false});
 
   final int? count;
+  final bool isSearching;
 
   @override
   Widget build(BuildContext context) {
@@ -464,7 +503,7 @@ class _AllIslandsHeader extends StatelessWidget {
         child: Row(
           children: [
             Text(
-              'All Islands',
+              isSearching ? 'Results' : 'All Islands',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppTheme.primaryDark,
                 fontWeight: FontWeight.w700,
@@ -534,16 +573,14 @@ class _IslandListTile extends StatelessWidget {
         child: ClipOval(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: (statusColor ?? AppTheme.primary)
-                  .withValues(alpha: 0.08),
+              color: AppTheme.primary.withValues(alpha: 0.08),
             ),
             child: CachedIslandOutlineWidget(
               islandId: island.id,
               index: geoJsonIndex,
               lookupKeys: lookupKeys,
-              fillColor: (statusColor ?? AppTheme.primary)
-                  .withValues(alpha: 0.2),
-              strokeColor: statusColor ?? AppTheme.primary,
+              fillColor: AppTheme.primary.withValues(alpha: 0.2),
+              strokeColor: AppTheme.primary,
               strokeWidth: 1.0,
               padding: const EdgeInsets.all(6),
             ),
@@ -555,10 +592,10 @@ class _IslandListTile extends StatelessWidget {
           Expanded(
             child: Text(
               island.name,
-              style: TextStyle(
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 15,
-                color: statusColor ?? AppTheme.primaryDark,
+                color: AppTheme.primaryDark,
               ),
             ),
           ),
@@ -691,6 +728,95 @@ class _StatusIcons extends StatelessWidget {
             onTap: onWishlistedTap,
           ),
       ],
+    );
+  }
+}
+
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search islands…',
+          hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: Colors.grey[400], size: 20),
+          suffixIcon: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => controller.text.isEmpty
+                ? const SizedBox.shrink()
+                : GestureDetector(
+                    onTap: onClear,
+                    child: Icon(
+                      Icons.close,
+                      size: 18,
+                      color: Colors.grey[500],
+                    ),
+                  ),
+          ),
+          filled: true,
+          fillColor: Colors.grey[100],
+          contentPadding: EdgeInsets.zero,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptySearchResult extends StatelessWidget {
+  const _EmptySearchResult();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 48, color: Colors.grey[300]),
+            const SizedBox(height: 16),
+            Text(
+              'No islands found',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppTheme.primaryDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Try a different name or spelling',
+              style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
