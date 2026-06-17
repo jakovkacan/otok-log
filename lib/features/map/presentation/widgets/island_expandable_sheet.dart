@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:otoklog/core/services/geojson/geojson_island_index.dart';
 import 'package:otoklog/core/theme/app_theme.dart';
 import 'package:otoklog/core/widgets/geojson_island_painter.dart';
+import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/map/domain/entities/island_summary.dart';
+import 'package:otoklog/features/map/presentation/widgets/island_photo_section.dart';
 import 'package:otoklog/injection_container.dart' as di;
 import 'package:smooth_sheets/smooth_sheets.dart';
 
@@ -218,7 +220,10 @@ class _SheetBody extends StatelessWidget {
                       parent: expandAnim,
                       curve: Curves.easeOutCubic,
                     ),
-                    child: _ExpandedDetails(island: island),
+                    child: _ExpandedDetails(
+                      island: island,
+                      isVisited: isVisited,
+                    ),
                   ),
                 ),
               ],
@@ -459,9 +464,10 @@ class _StatusRow extends StatelessWidget {
 // ── Expanded details (fades in on expand) ─────────────────────────────────────
 
 class _ExpandedDetails extends StatelessWidget {
-  const _ExpandedDetails({required this.island});
+  const _ExpandedDetails({required this.island, required this.isVisited});
 
   final IslandSummary island;
+  final bool isVisited;
 
   @override
   Widget build(BuildContext context) {
@@ -474,6 +480,10 @@ class _ExpandedDetails extends StatelessWidget {
       if (island.nameIt != null) island.nameIt!,
       if (island.nameLa != null) island.nameLa!,
     ];
+
+    final authState = di.sl<AuthBloc>().state;
+    final userId =
+        authState is AuthAuthenticated ? authState.user.id : null;
 
     return ListView(
       padding: EdgeInsets.only(
@@ -528,6 +538,15 @@ class _ExpandedDetails extends StatelessWidget {
             island.description!,
             style: theme.textTheme.bodyMedium,
           ),
+          const SizedBox(height: 20),
+        ],
+        if (isVisited && userId != null) ...[
+          Text(
+            'Your visit photo',
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 10),
+          IslandPhotoSection(userId: userId, islandId: island.id),
         ],
       ],
     );

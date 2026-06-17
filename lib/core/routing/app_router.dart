@@ -8,6 +8,9 @@ import 'package:otoklog/core/shell/main_app_shell.dart';
 import 'package:otoklog/core/widgets/error_screen.dart';
 import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/presentation/screens/finish_register_screen.dart';
+import 'package:otoklog/features/auth/domain/entities/user.dart';
+import 'package:otoklog/features/friends/presentation/screens/friend_detail_screen.dart';
+import 'package:otoklog/features/friends/presentation/screens/friends_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/login_screen.dart';
 import 'package:otoklog/features/auth/presentation/screens/register_screen.dart';
 import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
@@ -42,6 +45,7 @@ class AppRoutePaths {
   static const String trips = '/trips';
   static const String tripDetail = '$trips/detail';
   static const String friends = '/friends';
+  static const String friendDetail = '$friends/detail';
   static const String passport = '/passport';
   static const String search = '/passport';
 }
@@ -214,7 +218,23 @@ GoRouter createRouter(AuthBloc authBloc) {
                 path: AppRoutePaths.friends,
                 name: 'friends',
                 builder: (BuildContext context, GoRouterState state) =>
-                    const ErrorScreen(),
+                    const FriendsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'detail',
+                    parentNavigatorKey: navigatorKey,
+                    pageBuilder: (BuildContext context, GoRouterState state) {
+                      final extra = state.extra as Map<String, dynamic>?;
+                      final user = extra?['user'] as User?;
+                      if (user == null) {
+                        return const MaterialPage(child: SizedBox.shrink());
+                      }
+                      return MaterialPage(
+                        child: FriendDetailScreen(user: user),
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

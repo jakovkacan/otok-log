@@ -18,8 +18,11 @@ import 'package:otoklog/features/auth/bloc/auth_bloc.dart';
 import 'package:otoklog/features/auth/data/repositories/firebase_auth_repository_impl.dart';
 import 'package:otoklog/features/auth/domain/repositories/auth_repository.dart';
 import 'package:otoklog/features/explore/presentation/bloc/explore_bloc.dart';
+import 'package:otoklog/features/map/data/repositories/firebase_island_photo_repository_impl.dart';
 import 'package:otoklog/features/map/data/repositories/firebase_island_repository_impl.dart';
+import 'package:otoklog/features/map/domain/repositories/island_photo_repository.dart';
 import 'package:otoklog/features/map/domain/repositories/island_repository.dart';
+import 'package:otoklog/features/map/presentation/bloc/island_photo_bloc.dart';
 import 'package:otoklog/features/map/presentation/bloc/map_bloc.dart';
 import 'package:otoklog/features/settings/bloc/settings_bloc.dart';
 import 'package:otoklog/features/settings/data/repositories/settings_repository.dart';
@@ -86,6 +89,10 @@ Future<void> init() async {
     () => FirebaseTripRepositoryImpl(firestore: sl()),
   );
 
+  sl.registerLazySingleton<IslandPhotoRepository>(
+    () => FirebaseIslandPhotoRepositoryImpl(firestore: sl(), storage: sl()),
+  );
+
   //==================
   // Features // BLoCs
   //==================
@@ -116,6 +123,10 @@ Future<void> init() async {
       authRepository: sl(),
       tripRepository: sl(),
     ),
+  );
+
+  sl.registerFactory<IslandPhotoBloc>(
+    () => IslandPhotoBloc(photoRepository: sl()),
   );
 
   sl.registerFactory<PassportBloc>(
